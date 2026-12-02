@@ -1,6 +1,6 @@
 # 食记 · 安卓个人饮食日记
 
-在 [GitHub Releases](https://github.com/lichao10/shiji-nutrition/releases/latest) 下载安卓版 Shiji-1.3.apk 或电脑单文件版 Shiji-Desktop.html。电脑端用 Chrome 或 Edge 双击打开，数据保存在当前浏览器。安卓端下载 APK 后打开安装。安装包支持 Android 8.0 及以上，建议使用已更新的 Android System WebView。离线功能直接从安装包读取食物库，饮食记录和自建食物保存在应用私有存储中。卸载应用或清除存储会删除这些记录。
+在 [GitHub Releases](https://github.com/lichao10/shiji-nutrition/releases/latest) 下载安卓版 Shiji-1.4.apk 或电脑单文件版 Shiji-Desktop.html。电脑端用 Chrome 或 Edge 双击打开，数据保存在当前浏览器。安卓端下载 APK 后打开安装。安装包支持 Android 8.0 及以上，建议使用已更新的 Android System WebView。离线功能直接从安装包读取食物库，饮食记录和自建食物保存在应用私有存储中。卸载应用或清除存储会删除这些记录。
 
 ## 第一次使用
 

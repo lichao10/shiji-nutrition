@@ -6,6 +6,7 @@ import secrets
 import shutil
 import subprocess
 import tempfile
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -45,7 +46,9 @@ with tempfile.TemporaryDirectory(prefix="shiji-") as tmp:
         "--output",buf,buf/"classes.jar")
     run(tools/"aapt.exe","add",unsigned,"classes.dex",cwd=buf)
     run(tools/"zipalign.exe","-f","4",unsigned,aligned)
-    apk=release/"Shiji-1.3.apk"
+    manifest=ElementTree.parse(ROOT/"android/AndroidManifest.xml").getroot()
+    version=manifest.attrib["{http://schemas.android.com/apk/res/android}versionName"]
+    apk=release/f"Shiji-{version}.apk"
     signer=tools/"lib/apksigner.jar"
     run(java,"-jar",signer,"sign","--ks",store,"--ks-pass","file:"+str(pwfile),"--v4-signing-enabled","false","--out",apk,aligned)
     run(java,"-jar",signer,"verify","--verbose",apk)
