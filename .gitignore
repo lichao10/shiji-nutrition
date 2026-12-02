@@ -1,0 +1,12 @@
+# Distribute builds via GitHub Releases.
+/release/
+/web-sync/
+/assets/*.txt
+.env
+.env.*
+*.p12
+*.jks
+*.keystore
+*.pass
+__pycache__/
+*.py[cod]

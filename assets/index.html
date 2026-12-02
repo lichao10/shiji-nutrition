@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'"><title>食记</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="brand"><span class="mark" aria-hidden="true">◒</span>食记</div><input id="date" type="date" aria-label="记录日期"></header>
+<main id="main"><p>正在打开本机食物库…</p></main>
+<nav id="nav" aria-label="主导航"></nav>
+<div id="overlay" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-head"><h2 id="sheetTitle"></h2><button id="close" aria-label="关闭">×</button></div><div id="sheetBody"></div></section></div>
+<div role="status" id="toast" hidden></div>
+<input id="picture" type="file" accept="image/*" hidden>
+<script src="core.js"></script><script src="app.js"></script><script src="preferences.js"></script><script src="history.js"></script><script src="forms.js"></script>
+</body></html>
