@@ -24,6 +24,8 @@ import java.net.URL;
 public final class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> upload;
+    private Uri cameraOutput;
+    private volatile boolean cameraRequested;
     private final ExecutorService network = Executors.newFixedThreadPool(2);
     private static final String ORIGIN = "https://shiji.invalid/";
     private static final String KEY_NAME = "shiji.providers.v1";
@@ -44,7 +46,7 @@ public final class MainActivity extends Activity {
                 String url = req.getUrl().toString();
                 if (url.startsWith(ORIGIN)) {
                     String name = url.substring(ORIGIN.length());
-                    if (name.matches("index\\.html|core\\.js|app\\.js|forms\\.js|preferences\\.js|history\\.js|style\\.css|foods\\.json")) {
+                    if (name.matches("index\\.html|core\\.js|app\\.js|forms\\.js|food-options\\.js|preferences\\.js|history\\.js|style\\.css|foods\\.json")) {
                         String type = name.endsWith(".js") ? "application/javascript" : name.endsWith(".json") ? "application/json" : name.endsWith(".css") ? "text/css" : "text/html";
                         try { return new WebResourceResponse(type, "UTF-8", getAssets().open(name)); }
                         catch (IOException ignored) {}
@@ -57,6 +59,22 @@ public final class MainActivity extends Activity {
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> result, FileChooserParams params) {
                 if (upload != null) upload.onReceiveValue(null);
                 upload = result;
+                boolean capture=cameraRequested || params.isCaptureEnabled();
+                cameraRequested=false;
+                if(capture){
+                    try{
+                        cameraOutput=CameraImageProvider.newImage(MainActivity.this);
+                        Intent shot=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
+                        shot.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,cameraOutput);
+                        shot.setClipData(android.content.ClipData.newRawUri("photo",cameraOutput));
+                        shot.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivityForResult(shot,43);
+                    }catch(IOException|RuntimeException e){
+                        finishCapture(false);
+                        android.widget.Toast.makeText(MainActivity.this,"无法打开相机，请选择已有照片",android.widget.Toast.LENGTH_LONG).show();
+                    }
+                    return true;
+                }
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 pick.setType("image/*");
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
@@ -68,38 +86,43 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "FoodDevice");
         setContentView(web);
         web.loadUrl(ORIGIN + "index.html");
-        PackageCleanup.schedule(this);
+        retireFolderGrant();
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-if(request==42 && result==RESULT_OK && data!=null && data.getData()!=null){
-            Uri tree=data.getData();int flags=Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
-            try{
-                getContentResolver().takePersistableUriPermission(tree,flags);
-                String old=prefs().getString("cleanup.tree","");
-                prefs().edit().putString("cleanup.tree",tree.toString()).remove("cleanup.result").apply();
-                if(!old.equals(tree.toString()))releaseFolder(old);
-                PackageCleanup.schedule(this);
-            }catch(SecurityException e){android.widget.Toast.makeText(this,"请选择允许读写的文件夹",android.widget.Toast.LENGTH_LONG).show();}
-            web.evaluateJavascript("window.cleanupUpdated && window.cleanupUpdated()",null);
-        }
+        if(request==43)finishCapture(result==RESULT_OK);
         if(request==41 && upload!=null) {
             Uri uri = result==RESULT_OK && data!=null ? data.getData() : null;
             upload.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new Uri[]{uri} : null);
             upload=null;
         }
     }
-private void releaseFolder(String old){
+    private void finishCapture(boolean success){
+        Uri uri=cameraOutput;cameraOutput=null;
+        if(uri!=null){
+            revokeUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try{
+                File file=CameraImageProvider.image(this,uri);
+                success=success && file.length()>0;
+                if(!success)file.delete();
+            }catch(IOException e){success=false;}
+        }else success=false;
+        if(upload!=null){upload.onReceiveValue(success?new Uri[]{uri}:null);upload=null;}
+    }
+    // Release only the folder permission acquired by earlier app versions.
+    private void retireFolderGrant(){
+        String old=prefs().getString("cleanup.tree","");
         if(old.isEmpty())return;
         try{getContentResolver().releasePersistableUriPermission(Uri.parse(old),Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}
         catch(SecurityException ignored){}
+        prefs().edit().remove("cleanup.tree").remove("cleanup.result").apply();
     }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.goBack ? window.goBack() : false", val->{if(!"true".equals(val))finish();});
     }
     @Override protected void onDestroy(){
         network.shutdownNow();
-        if(upload!=null) upload.onReceiveValue(null);
+        if(upload!=null){upload.onReceiveValue(null);upload=null;}
         web.removeJavascriptInterface("FoodDevice");
         web.destroy();
         super.onDestroy();
@@ -148,20 +171,7 @@ private boolean validSlot(String id){
             Base64.encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
     }
     public final class Bridge {
-@JavascriptInterface public boolean cleanupEnabled(){return !prefs().getString("cleanup.tree","").isEmpty();}
-        @JavascriptInterface public String cleanupStatus(){
-            return cleanupEnabled()?prefs().getString("cleanup.result","已启用，正在检查所选文件夹。"):"选一次专用子文件夹，以后把食记 APK 存入其中，安装成功后自动清理。";
-        }
-        @JavascriptInterface public void chooseCleanupFolder(){
-            runOnUiThread(()->{
-                Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                try{startActivityForResult(pick,42);}catch(android.content.ActivityNotFoundException ignored){}
-            });
-        }
-        @JavascriptInterface public void disableCleanup(){
-            String old=prefs().getString("cleanup.tree","");prefs().edit().remove("cleanup.tree").remove("cleanup.result").commit();releaseFolder(old);
-        }
+        @JavascriptInterface public void captureNext(boolean capture){cameraRequested=capture;}
         @JavascriptInterface public String readData(){return prefs().getString("state","");}
         @JavascriptInterface public boolean writeData(String s){return prefs().edit().putString("state",s).commit();}
 @JavascriptInterface public String keyIds(String p){return android.text.TextUtils.join(",",slots(p));}

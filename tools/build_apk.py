@@ -36,11 +36,11 @@ with tempfile.TemporaryDirectory(prefix="shiji-") as tmp:
     unsigned,aligned=buf/"unsigned.apk",buf/"aligned.apk"
     assets = buf/"assets"
     assets.mkdir()
-    for name in ("index.html", "style.css", "app.js", "core.js", "forms.js", "preferences.js", "history.js", "foods.json"):
+    for name in ("index.html", "style.css", "app.js", "core.js", "forms.js", "food-options.js", "preferences.js", "history.js", "foods.json"):
         shutil.copyfile(ROOT/"assets"/name, assets/name)
     run(tools/"aapt.exe","package","-f","-M",ROOT/"android/AndroidManifest.xml","-S",ROOT/"android/res",
         "-A",assets,"-I",platform,"-F",unsigned)
-    run(jdk/"javac.exe","-encoding","UTF-8","--release","8","-classpath",platform,"-d",classes,ROOT/"android/MainActivity.java",ROOT/"android/PackageCleanup.java")
+    run(jdk/"javac.exe","-encoding","UTF-8","--release","8","-classpath",platform,"-d",classes,ROOT/"android/MainActivity.java",ROOT/"android/CameraImageProvider.java")
     run(jdk/"jar.exe","cf",buf/"classes.jar","-C",classes,".")
     run(java,"-cp",tools/"lib/d8.jar","com.android.tools.r8.D8","--min-api","26","--lib",platform,
         "--output",buf,buf/"classes.jar")

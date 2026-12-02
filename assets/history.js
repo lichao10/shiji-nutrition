@@ -7,7 +7,8 @@ function historyDays(end,count) {
     const iso=isoFromDay(first+i);
     const day=state.days[iso];
     const entries=day?.entries || [];
-    return {iso,entries,total:entries.length?sumEntries(entries):null,type:day?.type||scheduled(iso)};
+    const type=day?.type||scheduled(iso);
+    return {iso,entries,target:day?.target||state.targets[type],total:entries.length?sumEntries(entries):null,type};
   });
 }
 // Cubic Hermite interpolation. A zero slope at extrema keeps peaks at recorded values.
@@ -35,7 +36,7 @@ function daysTable(days) {
     rows.push(`<tr data-history-index="${i}"><th scope="row"><button class="table-date" data-day-index="${i}">${esc(d.iso.slice(5))}</button></th>
       <td class="dishes"><div class="dish-wrap"><span class="dish-preview">${d.entries.map(e=>esc(e.name)).join("、")}</span><button class="dish-toggle" aria-expanded="false" aria-controls="dishes-${i}" hidden>展开</button></div>
       <div id="dishes-${i}" class="dish-details" hidden>${mealGroups(d.entries).map(g=>`<p><b>${g.name}</b> ${g.items.map(({e})=>esc(e.name)+" "+fmt(e.qty)+" "+esc(e.unit)).join("、")}</p>`).join("")}</div></td>
-      ${keys.map(k=>`<td>${fmt(d.total[k],k==="kcal"?0:1)}</td>`).join("")}</tr>`);
+      ${keys.map(k=>`<td class="intake-cell" ${intakeStyle(d.total[k],d.target[k])}>${fmt(d.total[k],k==="kcal"?0:1)}</td>`).join("")}</tr>`);
   }
   if(!rows.length)return '<p class="empty">这段时间还没有饮食记录。</p>';
   return `<div class="table-scroll"><table><thead><tr><th>日期</th><th>饮食</th><th>热量<br>千卡</th><th>碳水<br>g</th><th>蛋白质<br>g</th><th>脂肪<br>g</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;

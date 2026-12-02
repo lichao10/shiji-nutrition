@@ -31,8 +31,9 @@ const searchIndex = new WeakMap();
 function searchFields(food) {
   if (!searchIndex.has(food)) {
     const name = searchable(food.name);
+    const tags=(food.tags||[]).map(searchable);
     const aliases = food.alias.toLowerCase().split(/\s+/).filter(Boolean);
-    searchIndex.set(food, {name, aliases, combined:name + aliases.join("") + searchable(food.desc)});
+    searchIndex.set(food, {name, aliases,tags, combined:name + aliases.join("") + searchable(food.desc) + tags.join(" ")});
   }
   return searchIndex.get(food);
 }
@@ -42,9 +43,10 @@ function findFoods(foods,q,limit=35){
   const parts=q.trim().toLowerCase().split(/\s+/);
   const ranked=[];
   for(const f of foods){
-    const {name:n,aliases,combined}=searchFields(f);
+    const {name:n,aliases,tags,combined}=searchFields(f);
     let rank=0;
-    if(n===term) rank=100;
+    if(tags.includes(term)) rank=105;
+    else if(n===term) rank=100;
     else if(n.includes(term)) rank=80;
     else if(aliases.includes(term)) rank=75;
     else if(combined.includes(term) || parts.every(p=>combined.includes(searchable(p)))) rank=65;
