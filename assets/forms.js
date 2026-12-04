@@ -72,8 +72,10 @@ function renderSettings(){
   $("main").innerHTML='<div class="head"><h1>设置</h1></div>' + apiSettings() + preferencesMarkup() +
   '<section class="panel"><h2>每日目标</h2>'+["train","rest"].map(t=>'<h3 class="space">'+typeName[t]+'</h3><div class="grid4">'+keys.map(k=>numberInput(t+k,LABEL[k]+"（"+unitFor(k)+"）",state.targets[t][k],k==="kcal"?1:0.1,k==="kcal"?12000:2000)).join("")+'</div>').join("")+'<div class="actions"><button class="primary" id="goalSave">保存目标</button><button id="restore">填入餐单预设</button></div><p class="help">适用于今天和之后的新记录。</p></section>'+
   '<details class="panel" id="bodySettings"><summary>按身体数据估算</summary><p class="help">按体重和体脂率估算成人目标。</p><div class="grid2">'+fields.map(([id,label,min,max])=>numberInput("p"+id,label,p[id],min,max)).join("")+'</div><button id="estimate" class="wide soft">预览估算目标</button></details>'+
-  '<details class="credits"><summary>数据来源与授权</summary><p>深圳市卫生健康委员会《深圳市售主要食物营养素成分表》表 F.1。台湾食品药物管理署食品营养成分资料集 8543（2026），依政府资料开放授权条款第 1 版使用，名称转简体、营养字段经筛选。data.gov.tw/license。国际补充库来自 USDA FoodData Central（CC0）。</p></details>';
+  updateSettings()+'<details class="credits"><summary>数据来源与授权</summary><p>深圳市卫生健康委员会《深圳市售主要食物营养素成分表》表 F.1。台湾食品药物管理署食品营养成分资料集 8543（2026），依政府资料开放授权条款第 1 版使用，名称转简体、营养字段经筛选。data.gov.tw/license。国际补充库来自 USDA FoodData Central（CC0）。</p></details>';
   setupPreferences();setupApiSettings();
+  $("checkUpdate").onclick=()=>checkUpdate(true);
+  $("currentNotes").onclick=()=>showRelease(installedVersion);
   $("restore").onclick=()=>{for(const t of ["train","rest"])for(const k of keys)$(t+k).value=preset[t][k];toast("已填入燕麦餐单，点保存目标后生效");};
   $("goalSave").onclick=()=>{try{const ts={};for(const t of ["train","rest"])ts[t]=mapN(k=>readNumber(t+k));change(()=>setTargets(ts));toast("目标已保存");}catch(e){toast(e.message);}};
   $("estimate").onclick=()=>{try{

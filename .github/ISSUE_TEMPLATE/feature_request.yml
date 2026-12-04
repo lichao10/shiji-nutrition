@@ -1,0 +1,22 @@
+name: 功能建议
+description: 说说你在记账、查食物或配餐时想改进的地方。
+title: "[建议] "
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 你用食记做什么时遇到了困难？
+      placeholder: 比如我每天早餐吃同样的三样食物，希望能一次记入。
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 希望怎样操作？
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 使用哪一版？
+      options: [安卓版, 电脑单文件版, 两者]

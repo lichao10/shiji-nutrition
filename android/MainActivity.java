@@ -32,8 +32,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        getWindow().setStatusBarColor(0xfff6f9fb);
-        getWindow().setNavigationBarColor(0xff236783);
+        getWindow().setStatusBarColor(0xfff4f5fa);
+        getWindow().setNavigationBarColor(0xff454d97);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
@@ -44,9 +44,10 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return true; }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                if ("GET".equals(req.getMethod()) && "https://raw.githubusercontent.com/lichao10/shiji-nutrition/main/assets/version.json".equals(url)) return null;
                 if (url.startsWith(ORIGIN)) {
                     String name = url.substring(ORIGIN.length());
-                    if (name.matches("index\\.html|core\\.js|app\\.js|forms\\.js|food-options\\.js|preferences\\.js|history\\.js|style\\.css|foods\\.json")) {
+                    if (name.matches("index\\.html|core\\.js|app\\.js|forms\\.js|food-options\\.js|preferences\\.js|history\\.js|updates\\.js|version\\.json|style\\.css|foods\\.json")) {
                         String type = name.endsWith(".js") ? "application/javascript" : name.endsWith(".json") ? "application/json" : name.endsWith(".css") ? "text/css" : "text/html";
                         try { return new WebResourceResponse(type, "UTF-8", getAssets().open(name)); }
                         catch (IOException ignored) {}
@@ -171,6 +172,16 @@ private boolean validSlot(String id){
             Base64.encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
     }
     public final class Bridge {
+        @JavascriptInterface public void openUpdate(String version){
+            if(version==null || !version.matches("[0-9]+(?:\\.[0-9]+){1,2}"))return;
+            Uri file=Uri.parse("https://github.com/lichao10/shiji-nutrition/releases/download/v"+version+"/Shiji-"+version+".apk");
+            runOnUiThread(()->{
+                try{ startActivity(new Intent(Intent.ACTION_VIEW,file)); }
+                catch(android.content.ActivityNotFoundException e){
+                    android.widget.Toast.makeText(MainActivity.this,"请在浏览器打开食记的 GitHub 发布页",android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         @JavascriptInterface public void captureNext(boolean capture){cameraRequested=capture;}
         @JavascriptInterface public String readData(){return prefs().getString("state","");}
         @JavascriptInterface public boolean writeData(String s){return prefs().edit().putString("state",s).commit();}

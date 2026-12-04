@@ -85,8 +85,8 @@ function bindIntakeSettings(){
     change(()=>{delete state.intakeRule;});renderSettings();$("intakePrefs").open=true;toast("已恢复默认颜色");
   };
 }
-const palettes = {"海湾蓝":"#236783","陶土红":"#99503f","鸢尾紫":"#665795","青竹绿":"#336954"};
-function themeColor() { return /^#[0-9a-f]{6}$/i.test(state.theme || "") ? state.theme : palettes["海湾蓝"]; }
+const palettes = {"靛蓝薄荷":"#454d97","海湾蓝":"#236783","陶土红":"#99503f","鸢尾紫":"#665795","青竹绿":"#336954"};
+function themeColor() { return /^#[0-9a-f]{6}$/i.test(state.theme || "") ? state.theme : palettes["靛蓝薄荷"]; }
 function applyTheme() {
   const hex = themeColor();
   const root = document.documentElement;
@@ -104,6 +104,9 @@ function applyTheme() {
     "--hero-caption":bright?mix(black,.84):mix(white,.85),"--hero-track":bright?mix(black,.14):mix(white,.20),
     "--strong":mix(black,bright?.66:.16),"--card":"#ffffff"
   };
+  if(hex.toLowerCase()===palettes["靛蓝薄荷"]){
+    Object.assign(vars,{"--paper":"#f4f5fa","--soft":"#e0f3e9","--button-text":"#215745","--strong":"#333a7a","--line":"#dce0ea"});
+  }else vars["--button-text"]=vars["--strong"];
   for(const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
 }
 function preferencesMarkup() {

@@ -63,14 +63,15 @@ function setupDishes(){
   resize();
   if(window.ResizeObserver){tableObserver=new ResizeObserver(resize);tableObserver.observe(document.querySelector(".table-panel"));}
 }
-function renderHistory(){
+function renderHistory(selectedDate=date){
+  const visible=keys.filter(k=>(state.chartMetrics||keys).includes(k));
   const days=historyDays(date,historySpan);
   $("main").innerHTML=`<div class="head"><h1>摄入记录</h1><button id="historyLog" class="minor">＋ 记饮食</button></div>
     <section class="panel"><div class="spread"><h2>摄入趋势</h2><select id="span" aria-label="显示天数">${[7,30,90].map(v=>`<option value="${v}" ${v===historySpan?"selected":""}>近 ${v} 天</option>`).join("")}</select></div>
     <div class="spread period"><button id="earlier" class="minor" aria-label="上一段日期">‹</button><small>${days[0].iso} 至 ${date}</small><button id="later" class="minor" aria-label="下一段日期">›</button></div>
     <svg id="trend" role="slider" tabindex="0" aria-label="拖动或用左右键选择日期" aria-valuemin="0" aria-valuemax="${days.length-1}"></svg>
-    <div class="legend">${keys.map(k=>`<span><i style="background:${graphColors[k]}"></i>${LABEL[k]}</span>`).join("")}</div>
-    <p class="help">拖动曲线区域查看日期。空白处表示当天尚无记录。</p></section>
+    <div class="legend graph-filters" role="group" aria-label="显示的摄入曲线">${keys.map(k=>`<button type="button" data-metric="${k}" aria-pressed="${visible.includes(k)}"><i style="background:${graphColors[k]}"></i>${LABEL[k]}</button>`).join("")}</div>
+    <div class="line-key" ${visible.length?"":"hidden"}><span>实线 · 摄入</span><span>虚线 · 当天目标</span></div></section>
     <section class="panel" id="historyDetail" aria-live="polite"></section>
     <div class="section"><h2>每日摄入表</h2></div><section class="panel table-panel">${daysTable(days)}</section>`;
   setupDishes();
@@ -78,7 +79,7 @@ function renderHistory(){
   const x=i=>L+(R-L)*i/(days.length-1);
   const pointSets={};
   function band(metrics,top,bottom,label,minStep) {
-    const highest=Math.max(minStep*2,...days.filter(d=>d.total).flatMap(d=>metrics.map(k=>d.total[k])));
+    const highest=Math.max(minStep*2,...days.flatMap(d=>metrics.map(k=>Math.max(d.total?.[k]||0,d.target[k]))));
     const power=10**Math.floor(Math.log10(highest/2));
     const interval=Math.ceil(highest/(2*power))*power, max=interval*2;
     const y=v=>bottom-(bottom-top)*v/max;
@@ -87,9 +88,19 @@ function renderHistory(){
       result+=`<line x1="${L}" x2="${R}" y1="${y(tick)}" y2="${y(tick)}" class="gridline"/><text x="${L-9}" y="${y(tick)+4}" text-anchor="end">${fmt(tick,0)}</text>`;
     }
     for(const key of metrics){
+      // Each horizontal segment covers the dates that share the same target.
+      let first=0;
+      for(let end=1;end<=days.length;end++){
+        const target=days[first].target[key];
+        if(end<days.length && days[end].target[key]===target)continue;
+        const left=first===0?L:(x(first-1)+x(first))/2;
+        const right=end===days.length?R:(x(end-1)+x(end))/2;
+        result+=`<line class="goal-line" data-goal="${key}" x1="${left}" x2="${right}" y1="${y(target)}" y2="${y(target)}" stroke="${graphColors[key]}" stroke-dasharray="7 5"><title>${LABEL[key]}目标 ${fmt(target)} ${unitFor(key)}</title></line>`;
+        first=end;
+      }
       let segment=[];pointSets[key]=[];
       function flush(){
-        if(segment.length>1)result+=`<path d="${curvePath(segment)}" fill="none" stroke="${graphColors[key]}" stroke-width="2.4"/>`;
+        if(segment.length>1)result+=`<path data-curve="${key}" d="${curvePath(segment)}" fill="none" stroke="${graphColors[key]}" stroke-width="2.4"/>`;
         segment=[];
       }
       days.forEach((d,i)=>{
@@ -102,17 +113,27 @@ function renderHistory(){
     }
     return result;
   }
-  chart.setAttribute("viewBox",`0 0 ${W} 332`);
-  chart.innerHTML=band(["kcal"],26,127,"热量 · 千卡",100)+band(["carb","protein","fat"],176,285,"营养素 · g",5)+
-    [0,Math.floor((days.length-1)/2),days.length-1].map((i,j)=>`<text x="${x(i)}" y="316" text-anchor="${["start","middle","end"][j]}">${days[i].iso.slice(5)}</text>`).join("")+'<g id="cursor"></g><g id="chartTip" pointer-events="none"></g>';
-  let selected=days.length-1;
+  const groups=[visible.filter(k=>k==="kcal"),visible.filter(k=>k!=="kcal")].filter(g=>g.length);
+  const graphBottom=groups.length===2?285:175;
+  chart.setAttribute("viewBox",`0 0 ${W} ${visible.length?graphBottom+47:75}`);
+  chart.innerHTML=visible.length?groups.map((metrics,i)=>band(metrics,i===0?26:176,groups.length===1?graphBottom:i===0?127:285,
+    metrics[0]==="kcal"?"热量 · 千卡":"营养素 · g",metrics[0]==="kcal"?100:5)).join("")+
+    [0,Math.floor((days.length-1)/2),days.length-1].map((i,j)=>`<text x="${x(i)}" y="${graphBottom+31}" text-anchor="${["start","middle","end"][j]}">${days[i].iso.slice(5)}</text>`).join(""):'<text x="320" y="45" text-anchor="middle">选择下方指标显示曲线</text>';
+  chart.insertAdjacentHTML("beforeend",'<g id="cursor"></g><g id="chartTip" pointer-events="none"></g>');
+  let selected=Math.max(0,days.findIndex(day=>day.iso===selectedDate));
+  document.querySelectorAll("[data-metric]").forEach(button=>button.onclick=()=>{
+    const key=button.dataset.metric;
+    change(()=>{state.chartMetrics=visible.includes(key)?visible.filter(k=>k!==key):visible.concat(key);});
+    renderHistory(days[selected].iso);
+    document.querySelector('[data-metric="'+key+'"]').focus({preventScroll:true});
+  });
   function select(i){
     selected=Math.max(0,Math.min(days.length-1,i));
     const d=days[selected],cx=x(selected);
     chart.setAttribute("aria-valuenow",selected);
     chart.setAttribute("aria-valuetext",d.iso+" "+(d.total?line(d.total):"未记录"));
-    $("cursor").innerHTML=`<line x1="${cx}" x2="${cx}" y1="22" y2="288" stroke="var(--muted)" stroke-dasharray="4 4"/>`+
-      keys.filter(k=>pointSets[k][selected]).map(k=>`<circle cx="${cx}" cy="${pointSets[k][selected][1]}" r="5" fill="${graphColors[k]}" stroke="white" stroke-width="1.7"/>`).join("");
+    $("cursor").innerHTML=visible.length?`<line x1="${cx}" x2="${cx}" y1="22" y2="${graphBottom+3}" stroke="var(--muted)" stroke-dasharray="4 4"/>`+
+      visible.filter(k=>pointSets[k][selected]).map(k=>`<circle cx="${cx}" cy="${pointSets[k][selected][1]}" r="5" fill="${graphColors[k]}" stroke="white" stroke-width="1.7"/>`).join(""):"";
     $("historyDetail").innerHTML=`<div class="spread"><h2>${d.iso}</h2><span class="tag">${typeName[d.type]}</span></div>`+
       (d.total?`<div class="readings">${keys.map(k=>`<div><small>${LABEL[k]}</small><strong>${fmt(d.total[k],k==="kcal"?0:1)} <small>${unitFor(k)}</small></strong></div>`).join("")}</div>
       <div class="day-foods">${d.entries.map(e=>`<div class="spread"><span>${mealNames[e.meal]||mealNames.unknown} · ${esc(e.name)}</span><small>${fmt(e.qty)} ${esc(e.unit)}</small></div>`).join("")}</div>`:'<p class="empty">当天尚无饮食记录。</p>')+
@@ -121,13 +142,14 @@ function renderHistory(){
     $("openDiary").onclick=()=>{date=d.iso;basket=[];go(d.total?"today":"foods");};
   }
   function seek(e){
+    if(!visible.length)return;
     const p=chart.createSVGPoint();p.x=e.clientX;p.y=e.clientY;
     const position=p.matrixTransform(chart.getScreenCTM().inverse());
     const index=Math.round((position.x-L)/(R-L)*(days.length-1));
     if(Math.max(0,Math.min(days.length-1,index))!==selected)select(index);
     const d=days[selected];
     const width=185, left=x(selected)>W/2 ? x(selected)-width-12 : x(selected)+12;
-    const lines=[d.iso,...(d.total?keys.map(k=>LABEL[k]+"  "+fmt(d.total[k],k==="kcal"?0:1)+" "+unitFor(k)):["尚无记录"])];
+    const lines=[d.iso,...(d.total?visible.map(k=>LABEL[k]+"  "+fmt(d.total[k],k==="kcal"?0:1)+" "+unitFor(k)):["尚无记录"])];
     $("chartTip").innerHTML=`<rect x="${left}" y="22" width="${width}" height="${lines.length*23+12}" rx="8" fill="var(--card)" stroke="var(--line)"/>`+
       lines.map((text,i)=>`<text x="${left+10}" y="${45+i*23}" class="tip-line">${text}</text>`).join("");
   }

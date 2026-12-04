@@ -1,5 +1,6 @@
 """Build the self-contained APK with JDK 17+ and Android SDK build-tools 35."""
 import argparse
+import json
 import os
 from pathlib import Path
 import secrets
@@ -36,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="shiji-") as tmp:
     unsigned,aligned=buf/"unsigned.apk",buf/"aligned.apk"
     assets = buf/"assets"
     assets.mkdir()
-    for name in ("index.html", "style.css", "app.js", "core.js", "forms.js", "food-options.js", "preferences.js", "history.js", "foods.json"):
+    for name in ("index.html", "style.css", "app.js", "core.js", "forms.js", "food-options.js", "preferences.js", "history.js", "updates.js", "version.json", "foods.json"):
         shutil.copyfile(ROOT/"assets"/name, assets/name)
     run(tools/"aapt.exe","package","-f","-M",ROOT/"android/AndroidManifest.xml","-S",ROOT/"android/res",
         "-A",assets,"-I",platform,"-F",unsigned)
@@ -48,6 +49,10 @@ with tempfile.TemporaryDirectory(prefix="shiji-") as tmp:
     run(tools/"zipalign.exe","-f","4",unsigned,aligned)
     manifest=ElementTree.parse(ROOT/"android/AndroidManifest.xml").getroot()
     version=manifest.attrib["{http://schemas.android.com/apk/res/android}versionName"]
+    info=json.loads((assets/"version.json").read_text(encoding="utf8"))
+    code=int(manifest.attrib["{http://schemas.android.com/apk/res/android}versionCode"])
+    if info["version"]!=version or info["versionCode"]!=code:
+        raise ValueError("Android manifest and version.json must identify the same release")
     apk=release/f"Shiji-{version}.apk"
     signer=tools/"lib/apksigner.jar"
     run(java,"-jar",signer,"sign","--ks",store,"--ks-pass","file:"+str(pwfile),"--v4-signing-enabled","false","--out",apk,aligned)

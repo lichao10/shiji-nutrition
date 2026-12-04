@@ -197,6 +197,6 @@ function renderPlan(){
   if($("takePlan"))$("takePlan").onclick=()=>{change(()=>ensureDay().entries.push(...planned.map(e=>({...e,meal:$("planMeal").value}))));basket=[];go("today");toast("配餐已记入当天");};
 }
 async function boot(){
-  try{const response=await fetch("foods.json");if(!response.ok)throw Error("无法读取内置食物库");base=await response.json();state=startState();refreshCatalog();render();}
+  try{const response=await fetch("foods.json");if(!response.ok)throw Error("无法读取内置食物库");base=await response.json();installedVersion=await readBundledVersion();state=startState();refreshCatalog();render();refreshUpdateBanner();checkUpdate();}
   catch(e){$("main").textContent="打开失败："+e.message;}
 }

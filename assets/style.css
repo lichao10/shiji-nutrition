@@ -60,3 +60,18 @@ th:first-child,.dishes,thead th:nth-child(2){text-align:left}
 .estimate-options button{display:grid;gap:4px;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:12px}
 .estimate-options span,.estimate-options small{color:var(--muted);line-height:1.5}
 #otherEstimates{margin-bottom:10px}
+#updateBanner:not([hidden]){display:flex;align-items:center;gap:8px;max-width:704px;margin:10px auto 0;padding:9px 16px;border-radius:12px;background:var(--soft);color:var(--strong)}
+#updateBanner span{flex:1;font-weight:600}.release-notes{padding-left:1.3em;line-height:1.7}.release-notes li+li{margin-top:7px}
+.graph-filters{gap:6px;justify-content:flex-start;margin-top:8px}.graph-filters button{display:flex;align-items:center;gap:5px;font-size:12px;padding:6px 9px}.graph-filters i{margin:0;width:8px;height:8px}
+.graph-filters button[aria-pressed="false"]{background:var(--card);color:var(--muted);border-style:dashed}.graph-filters [aria-pressed="false"] i{opacity:.32}
+.goal-line{opacity:.76;stroke-width:1.4}
+.line-key:not([hidden]){display:flex;justify-content:flex-start;align-items:center;gap:15px;margin-top:9px;font-size:11px;color:var(--muted)}
+.line-key span:before{content:"";display:inline-block;vertical-align:middle;width:18px;margin-right:5px;border-top:2px solid currentColor}.line-key span+span:before{border-top-style:dashed}
+:root{--danger-bg:#fae4eb;--danger-text:#923953;--button-text:var(--strong)}
+button:not(:where(.foodrow,.table-date,.dish-toggle,.primary,.danger,.on,[data-remove],[data-page],[data-color],[data-metric],[aria-pressed="true"])){color:var(--button-text);background:var(--soft);border-color:transparent}
+button.primary,.chips .on,.food-tags [aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-accent);font-weight:600}
+button.danger,.candidate button[data-remove]{color:var(--danger-text);background:var(--danger-bg);border-color:transparent}
+.swatches button{background:var(--card)}.swatches button[aria-pressed="true"]{color:var(--strong)}
+.graph-filters button[aria-pressed="true"],.day-options button[aria-pressed="true"]{background:var(--soft);color:var(--button-text);border-color:var(--button-text)}
+button[data-page].active{color:var(--strong)}button[data-page].active .icon{background:var(--soft)}
+button.primary:active,button.minor:active,.food-tools button:active{filter:brightness(.94)}
