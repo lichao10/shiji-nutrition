@@ -18,8 +18,9 @@ function change(fn){const previous=clone(state);try{fn();save();}catch(e){state=
 let localFoods=[], allSources=false;
 function refreshCatalog(){
   allSources=state.catalogScope==="all";
-  localFoods=state.custom.concat(base.filter(f=>!f.source.startsWith("USDA")));
-  catalog=localFoods.concat(base.filter(f=>f.source.startsWith("USDA")));
+  const foods=state.foodEdits?base.map(food=>state.foodEdits[food.id]?{...food,...state.foodEdits[food.id]}:food):base;
+  localFoods=state.custom.concat(foods.filter(f=>!f.source.startsWith("USDA")));
+  catalog=localFoods.concat(foods.filter(f=>f.source.startsWith("USDA")));
   lookup=new Map(catalog.map(f=>[f.id,f]));
 }
 const mealNames={breakfast:"早餐",lunch:"午餐",dinner:"晚餐",snack:"加餐",unknown:"未分餐"};
@@ -110,7 +111,7 @@ function renderFoods(){
     limit=24;update();
   });
   $("query").oninput=()=>{limit=24;selected.splice(0,selected.length,...(tagList().includes($("query").value)?[$("query").value]:[]));redrawTags();update();};$("moreFoods").onclick=()=>{limit+=40;update();};update();
-  $("searchForm").onsubmit=e=>{e.preventDefault();update();$("query").blur();if(query.trim()&&!findFoods(visible,query,1).length)aiDialog(query.trim());};
+  $("searchForm").onsubmit=e=>{e.preventDefault();update();$("query").blur();if(query.trim() && Object.keys(providerNames).some(allowsProvider) && !findFoods(visible,query,1).length)aiDialog(query.trim());};
   $("unlisted").onclick=()=>aiDialog(query.trim());$("manual").onclick=()=>foodEditor({name:query.trim()});$("photo").onclick=choosePhoto;
   $("results").onclick=e=>{const b=e.target.closest("[data-food]");if(b)pickFood(lookup.get(b.dataset.food));};
 }
@@ -165,8 +166,12 @@ function pickFood(f,index=null){
   if(!f)return;
   const original=f,entry=index===null?null:viewDay().entries[index];
   if(!entry)f=packedFood(f);
-  dialog(f.name,'<p class="sub">'+esc(f.source)+'</p><p class="help">'+esc(f.desc)+'</p><div class="panel"><b>每 '+fmt(f.amount)+' '+esc(f.unit)+'</b><p class="summaryline">'+line(f.n)+'</p></div><div class="grid2"><label>食用数量<input id="qty" type="number" min="0.01" max="100000" step="any" value="'+(entry?entry.qty:f.pack?1:defaultQty(f))+'"></label><label>单位<select id="unit">'+opts(f,entry?.unit||f.pack?.unit||f.unit)+'</select></label></div>'+mealPicker(entry?(entry.meal||"unknown"):usualMeal())+'<p class="help" id="equiv"></p><p class="summaryline" id="preview"></p><div class="actions"><button id="add" class="primary">'+(entry?"保存调整":"记入 "+date.slice(5))+'</button><button id="alternate" class="'+(entry?"danger":"")+'">'+(entry?"删除此记录":"加入配餐")+'</button></div>');
-  if(!entry){$("sheetBody").insertAdjacentHTML("beforeend",'<button class="minor space" id="editPack">食用包装'+(f.pack?' · 每'+esc(f.pack.unit)+' '+fmt(f.pack.size)+' '+esc(f.unit):'')+'</button>');$("editPack").onclick=()=>configurePack(original);}
+  dialog(f.name,'<p class="sub">'+esc(f.source)+(state.foodEdits?.[f.id]&&!entry?' · 本机已编辑':'')+'</p><p class="help">'+esc(f.desc)+'</p><div class="panel"><b>每 '+fmt(f.amount)+' '+esc(f.unit)+'</b><p class="summaryline">'+line(f.n)+'</p></div><div class="grid2"><label>食用数量<input id="qty" type="number" min="0.01" max="100000" step="any" value="'+(entry?entry.qty:f.pack?1:defaultQty(f))+'"></label><label>单位<select id="unit">'+opts(f,entry?.unit||f.pack?.unit||f.unit)+'</select></label></div>'+mealPicker(entry?(entry.meal||"unknown"):usualMeal())+'<p class="help" id="equiv"></p><p class="summaryline" id="preview"></p><div class="actions"><button id="add" class="primary">'+(entry?"保存调整":"记入 "+date.slice(5))+'</button><button id="alternate" class="'+(entry?"danger":"")+'">'+(entry?"删除此记录":"加入配餐")+'</button></div>');
+if(!entry){
+    $("sheetBody").insertAdjacentHTML("beforeend",'<div class="actions space"><button class="minor" id="editNutrition">编辑食物数据</button><button class="minor" id="editPack">食用包装'+(f.pack?' · 每'+esc(f.pack.unit)+' '+fmt(f.pack.size)+' '+esc(f.unit):'')+'</button></div>');
+    $("editNutrition").onclick=()=>foodEditor(original,"",original);
+    $("editPack").onclick=()=>configurePack(original);
+  }
   if(!entry && state.custom.some(item=>item.id===f.id)){
     $("sheetBody").insertAdjacentHTML("beforeend", '<div class="actions space"><button id="renameFood" class="minor">改名</button><button id="editTags" class="minor">编辑标签</button><button id="removeFood" class="minor danger">删除自建食物</button></div>');
     $("renameFood").onclick=()=>renameCustomFood(original);

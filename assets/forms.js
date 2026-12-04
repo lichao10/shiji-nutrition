@@ -10,19 +10,39 @@ function setTargets(targets){
   const d=state.days[today()];if(d)d.target=clone(targets[d.type]);
 }
 const providerNames={openai:"GPT",deepseek:"DeepSeek"};
+function allowsProvider(provider){
+  return state.apiEnabled!==false && state.providerEnabled?.[provider]!==false;
+}
+function hasRecognitionApi(){
+  return Object.keys(providerNames).some(provider=>allowsProvider(provider)&&native?.hasKey(provider));
+}
 function apiSettings(){
   const rows=[];
   for(const [provider,name] of Object.entries(providerNames)){
     const slots=(native?.keyIds?.(provider)||"").split(",").filter(Boolean);
     for(const slot of slots){
       const active=native.activeId(provider)===slot;
-      rows.push('<div class="entry key-row"><div><strong>'+name+'</strong><small>•••• '+esc(native.keyHint(slot))+'</small></div><div class="row">'+(active?'<span class="tag">使用中</span>':'<button class="minor" data-select-key="'+esc(slot)+'" data-provider="'+provider+'">使用</button>')+'<button class="minor danger" data-delete-key="'+esc(slot)+'">删除</button></div></div>');
+      rows.push('<div class="entry key-row"><div><strong>'+name+'</strong><small>•••• '+esc(native.keyHint(slot))+'</small></div><div class="row">'+(active?'<span class="tag">'+(allowsProvider(provider)?'使用中':'已选择')+'</span>':'<button class="minor" data-select-key="'+esc(slot)+'" data-provider="'+provider+'">使用</button>')+'<button class="minor danger" data-delete-key="'+esc(slot)+'">删除</button></div></div>');
     }
   }
   return '<section class="panel" id="apiPanel"><div class="spread"><h2>API 管理</h2><button class="minor" id="addKey">＋ 添加密钥</button></div>'+
+'<label class="check-line"><input type="checkbox" id="apiEnabled" '+(state.apiEnabled!==false?'checked':'')+'>启用联网识别</label>'+
+    '<div class="api-providers">'+Object.entries(providerNames).map(([id,name])=>
+      '<label class="check-line"><input type="checkbox" data-api-provider="'+id+'" '+(state.providerEnabled?.[id]!==false?'checked ':'')+(state.apiEnabled===false?'disabled':'')+'>'+name+'</label>').join("")+'</div>'+
     (rows.join("")||'<p class="empty">尚未添加密钥</p>')+'<p class="help">优先使用 GPT，失败时尝试 DeepSeek。</p></section>';
 }
 function setupApiSettings(){
+  $("apiEnabled").onchange=e=>{
+    change(()=>{state.apiEnabled=e.target.checked;});
+    renderSettings();
+  };
+  document.querySelectorAll("[data-api-provider]").forEach(input=>input.onchange=()=>{
+    change(()=>{
+      if(!state.providerEnabled)state.providerEnabled={};
+      state.providerEnabled[input.dataset.apiProvider]=input.checked;
+    });
+    renderSettings();
+  });
   $("addKey").onclick=()=>{
     dialog("添加 API 密钥",'<form id="keyForm"><label>服务商<select id="keyProvider"><option value="openai">GPT · gpt-6.1-terra</option><option value="deepseek">DeepSeek · deepseek-flash</option></select></label><label>API 密钥<input id="keyValue" type="password" maxlength="1024" autocomplete="off" required></label><button class="primary wide">保存并使用</button></form>');
     $("keyForm").onsubmit=event=>{
@@ -62,27 +82,106 @@ function renderSettings(){
     $("applyEst").onclick=()=>{change(()=>{state.profile=profile;setTargets(result.targets);});closeSheet();renderSettings();toast("估算目标已应用");};
   }catch(e){toast(e.message);}};
 }
-function foodEditor(d={},provider=""){
-  const unit=d.unit||"g", units=d.units||{},tags=[];
-  dialog(provider?"核对识别结果":"自建食物",'<p class="help">'+(provider?'来源：'+esc(provider)+' · '+esc(d.desc||"模型估算"):'照包装填写同一基准下的数值。杯型配方不同，可以分别存成食物。')+'</p><label>食物名称<input id="fname" maxlength="140" value="'+esc(d.name||"")+'"></label><div class="grid2">'+numberInput("basis","营养表基准数量",d.amount??100,0.01,100000)+'<label>基准单位<select id="baseUnit">'+[...new Set(["g","ml","份",unit])].map(u=>'<option '+(u===unit?'selected':'')+' value="'+esc(u)+'">'+esc(u)+'</option>').join("")+'</select></label></div><div class="grid2">'+numberInput("nkcal","能量",d.n?.kcal??"",0,100000)+'<label>能量单位<select id="energyUnit"><option>kJ</option><option '+(d.n?'selected':'')+'>kcal</option></select></label>'+["carb","protein","fat"].map(k=>numberInput("n"+k,LABEL[k]+"（g）",d.n?.[k]??"",0,100000)).join("")+'</div><details '+(Object.keys(units).length?"open":"")+'><summary>包装或杯型换算</summary><p class="help">每行填写“单位=数量”。例如基准单位是 ml，填入“中杯=500”表示中杯有 500 ml。只填写已知换算。</p><textarea id="units" rows="3" placeholder="小杯=350&#10;中杯=500">'+esc(Object.entries(units).map(([k,v])=>k+"="+v).join("\n"))+'</textarea></details><label>口味、规格或估算依据<input id="note" maxlength="600" value="'+esc(d.desc||"")+'"></label>'+packingFields(null)+'<fieldset class="tag-field"><legend>食物标签</legend><div id="tagChoices"></div></fieldset><p class="error" id="formError"></p><button id="saveFood" class="primary wide">保存到食物库，选择食用量</button>');
-  editableTags($("tagChoices"),tags);
-  const updatePacking=bindPacking(()=>$("baseUnit").value);
-  let lastUnit=unit;
-  $("baseUnit").onchange=()=>{
-    const next=$("baseUnit").value;
-    if(!d.n && +$("basis").value===(lastUnit==="份"?1:100))$("basis").value=next==="份"?1:100;
-    lastUnit=next;updatePacking();
-  };
-  $("saveFood").onclick=()=>{try{
-    const measures=Object.create(null);for(const line of $("units").value.split(/\n/).map(s=>s.trim()).filter(Boolean)){
-      const pair=line.split(/[=＝]/);if(pair.length!==2 || !pair[0].trim() || pair[0].trim() in measures)throw Error("换算请按每行一个“单位=数量”填写，单位名应唯一。");measures[pair[0].trim()]=Number(pair[1].trim());
+function saveFoodData(original,fields,pack,tags,provider){
+  const id=original?.id||("own-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7));
+  change(()=>{
+    if(original){
+      // Pre-1.6 diary entries may still rely on the catalog's original conversion table.
+      const basis={unit:original.unit,amount:original.amount,units:original.units,n:original.n};
+      for(const day of Object.values(state.days)){
+        for(const entry of day.entries){
+          if(entry.foodId===id && !entry.basis)entry.basis=basis;
+        }
+      }
+      const custom=state.custom.find(food=>food.id===id);
+      if(custom)Object.assign(custom,fields,{tags});
+      else{
+        if(!state.foodEdits)state.foodEdits={};
+        state.foodEdits[id]=fields;
+      }
+    }else{
+      state.custom.unshift({...fields,id,tags,alias:"",source:provider?provider+" · 已核对":"手动录入"});
     }
-    const n=mapN(k=>readNumber("n"+k));if($("energyUnit").value==="kJ")n.kcal/=4.184;
-    const f=validateDraft({id:"own-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7), name:$("fname").value.trim(),unit:$("baseUnit").value.trim(),amount:readNumber("basis"),alias:"",n,units:measures,desc:$("note").value.trim(),source:provider?provider+" · 已核对":"手动录入"});
-    const pack=readPack(f.unit);
-    if(pack && f.units[pack.unit]!==undefined && f.units[pack.unit]!==pack.size)throw Error("每包装含量和包装换算的数值不一致。");
-    f.tags=tags.filter(t=>tagList().includes(t));
-    change(()=>{state.custom.unshift(f);if(pack){if(!state.foodPacks)state.foodPacks={};state.foodPacks[f.id]=pack;}});refreshCatalog();render();pickFood(f);
+    if(pack){
+      if(!state.foodPacks)state.foodPacks={};
+      state.foodPacks[id]=pack;
+    }else if(state.foodPacks)delete state.foodPacks[id];
+  });
+  if(original)searchIndex.delete(original);
+  refreshCatalog();
+  const saved=lookup.get(id),candidate=basket.find(c=>c.food.id===id);
+  if(candidate){
+    const food=packedFood(saved),unit=candidate.unit;
+    if((food.pack && food.pack.unit!==unit) || (unit!==food.unit && !Object.prototype.hasOwnProperty.call(food.units,unit)) ||
+        (wholeForPlan(food,unit) && !Number.isInteger(candidate.max))){
+      basket=basket.filter(c=>c!==candidate);
+      toast("食物已保存，配餐单位已变更，请重新选择可用量");
+    }else{
+      candidate.food=food;
+      candidate.step=portionStep(food,unit,candidate.max);
+    }
+  }
+  render();pickFood(saved);
+}
+function foodEditor(d={},provider="",original=null){
+  const unit=d.unit||"g",tags=(d.tags||[]).slice();
+  const pack=original?state.foodPacks?.[original.id]:null;
+  const showTags=!original || state.custom.some(food=>food.id===original.id);
+  const unitChoices=[...new Set(["g","ml","份","杯","碗","盘","盒","瓶","个","片","勺",unit])];
+  const units=Object.entries(d.units||{}).filter(([u])=>u!==unit && u!==pack?.unit);
+  const hint=original?"按同一份量填写四项数值。保存后用于今后的记账和配餐。":provider?"来源："+provider+" · "+(d.desc||"模型估算"):"照包装或日常食用量填写同一份量下的数值。";
+  dialog(original?"编辑食物数据":provider?"核对识别结果":"自建食物",
+    '<p class="help">'+esc(hint)+'</p><label>食物名称<input id="fname" maxlength="'+Math.max(140,d.name?.length||0)+'" value="'+esc(d.name||"")+'"></label>'+
+    '<div class="grid2">'+numberInput("basis","营养表基准数量",d.amount??100,0.01,100000)+'<label>基准单位<select id="baseUnit">'+
+    unitChoices.map(u=>'<option '+(u===unit?'selected':'')+' value="'+esc(u)+'">'+esc(u)+'</option>').join("")+'<option value="">其他单位…</option></select></label></div>'+
+    '<div id="customUnitField" hidden><label>单位名称<input id="customUnit" maxlength="30" placeholder="例如 汤匙"></label></div>'+
+    '<div class="grid2">'+numberInput("nkcal","能量",d.n?.kcal??"",0,100000)+'<label>能量单位<select id="energyUnit"><option>kJ</option><option '+(d.n?'selected':'')+'>kcal</option></select></label>'+
+    ["carb","protein","fat"].map(k=>numberInput("n"+k,LABEL[k]+"（g）",d.n?.[k]??"",0,100000)).join("")+'</div>'+
+    '<details '+(units.length?"open":"")+'><summary>包装或杯型换算</summary><p class="help">按基准单位逐行填写，例如基准为 ml 时，中杯=500。</p><textarea id="units" rows="3" placeholder="小杯=350&#10;中杯=500">'+esc(units.map(([k,v])=>k+"="+v).join("\n"))+'</textarea></details>'+
+    '<label>口味、规格或估算依据<input id="note" maxlength="600" value="'+esc(d.desc||"")+'"></label>'+packingFields(pack)+
+    (showTags?'<fieldset class="tag-field"><legend>食物标签</legend><div id="tagChoices"></div></fieldset>':'')+
+    '<p class="error" id="formError" role="status"></p><button id="saveFood" class="primary wide">'+(original?'保存修改':'保存到食物库，选择食用量')+'</button>');
+  if(showTags)editableTags($("tagChoices"),tags);
+  const currentUnit=()=>normalizeUnit($("baseUnit").value || $("customUnit").value);
+  const updatePacking=bindPacking(currentUnit);
+  const unitData=new Map();
+  const typical=u=>["g","ml"].includes(u)?100:1;
+  let lastUnit=unit;
+  function changeUnit(){
+    const next=currentUnit();
+    $("customUnitField").hidden=Boolean($("baseUnit").value);
+    if(next!==lastUnit){
+      unitData.set(lastUnit,{units:$("units").value,whole:$("wholePack").checked,size:$("packSize").value,label:$("packUnit").value});
+      const saved=unitData.get(next);
+      $("units").value=saved?.units||"";
+      $("wholePack").checked=saved?.whole||false;
+      $("packSize").value=saved?.size||"";
+      $("packUnit").value=saved?.label||"盒";
+      if(+$("basis").value===typical(lastUnit))$("basis").value=typical(next);
+      lastUnit=next;
+    }
+    updatePacking();
+  }
+  $("baseUnit").onchange=()=>{changeUnit();if(!$("baseUnit").value)$("customUnit").focus();};
+  $("customUnit").onchange=changeUnit;
+  $("saveFood").onclick=()=>{try{
+    const baseUnit=currentUnit();
+    if(!baseUnit)throw Error("请填写基准单位，例如杯、碗或份。");
+    const measures=Object.create(null);
+    for(const row of $("units").value.split(/\n/).map(s=>s.trim()).filter(Boolean)){
+      const cut=Math.max(row.lastIndexOf("="),row.lastIndexOf("＝")),key=row.slice(0,cut).trim();
+      if(cut<=0 || !key || key in measures)throw Error("换算请按每行一个“单位=数量”填写，单位名应唯一。");
+      measures[key]=Number(row.slice(cut+1).trim());
+    }
+    const n=mapN(k=>readNumber("n"+k));
+    if($("energyUnit").value==="kJ")n.kcal/=4.184;
+    const fields=validateDraft({name:$("fname").value.trim(),unit:baseUnit,amount:readNumber("basis"),n,units:measures,desc:$("note").value.trim()},original);
+    const nextPack=readPack(fields.unit);
+    if(nextPack && measures[nextPack.unit]!==undefined && measures[nextPack.unit]!==nextPack.size)throw Error("每包装含量和包装换算的数值不一致。");
+    if(pack && baseUnit===unit && Object.prototype.hasOwnProperty.call(d.units,pack.unit) && !Object.prototype.hasOwnProperty.call(measures,pack.unit)){
+      measures[pack.unit]=nextPack?.unit===pack.unit?nextPack.size:d.units[pack.unit];
+    }
+    saveFoodData(original,fields,nextPack,tags.filter(t=>tagList().includes(t)),provider);
   }catch(e){$("formError").textContent=e.message;}};
 }
 let photo="",jobSerial=0;
@@ -95,7 +194,7 @@ function selectImageInput(id){
   const input=$(id);input.value="";input.click();
 }
 function choosePhoto(){
-  if(!native?.hasKey("openai")&&!native?.hasKey("deepseek"))return missingKeys();
+  if(!hasRecognitionApi())return missingKeys();
   dialog("照片识别",'<div class="photo-actions"><button id="fromCamera" class="primary">现场拍摄</button><button id="fromAlbum">从相册或文件选择</button></div>');
   $("fromAlbum").onclick=()=>selectImageInput("picture");
   $("fromCamera").onclick=()=>{
@@ -129,7 +228,8 @@ function photoData(source,width,height){
 }
 document.addEventListener("visibilitychange",()=>{if(document.hidden && cameraStream){stopCamera();if($("liveVideo"))choosePhoto();}});
 function missingKeys(){
-  dialog("食物识别",'<p class="help">添加 GPT 或 DeepSeek 密钥，即可查询名称或照片。</p><div class="actions"><button id="toKeys" class="primary">管理 API</button><button id="toManual">自建食物</button></div>');
+  const info=state.apiEnabled===false?"联网识别已关闭，可在 API 管理中开启。":Object.keys(providerNames).some(id=>native?.hasKey(id))?"请在 API 管理中启用已配置密钥的服务商。":"添加 GPT 或 DeepSeek 密钥，即可查询名称或照片。";
+  dialog("食物识别",'<p class="help">'+info+'</p><div class="actions"><button id="toKeys" class="primary">管理 API</button><button id="toManual">自建食物</button></div>');
   $("toKeys").onclick=()=>{go("settings");$("apiPanel").scrollIntoView({block:"center"});};
   $("toManual").onclick=()=>foodEditor({name:query});
 }
@@ -151,31 +251,64 @@ function requestAI(provider,name,image){
     native.identify(job,provider,name,image);
   });
 }
+function recognitionOptions(response){
+  if(response?.status==="unknown")throw Error("未能辨认食物，可以换张照片或补充食物名称。");
+  const rows=Array.isArray(response?.options)?response.options:[response];
+  const valid=[];
+  for(const item of rows){
+    if(!item || !["estimate","label"].includes(item.kind))continue;
+    const draft={...item,units:item.units??{},desc:typeof item.desc==="string"?item.desc:""};
+    // An estimate with no stated measure is one serving. Never reinterpret a per-100 label.
+    if(draft.kind==="estimate"){
+      if(!draft.unit && (draft.amount==null || draft.amount===1))draft.unit="份";
+      if(draft.amount==null && draft.unit && !["g","ml"].includes(normalizeUnit(String(draft.unit))))draft.amount=1;
+    }
+    try{validateDraft(draft);}catch{continue;}
+    valid.push(draft);
+  }
+  if(!valid.length)throw Error("服务未返回可用的营养数值，请重试或手动填写。");
+  return valid;
+}
+function reviewOptions(options,brand,isPhoto){
+  const multiple=options.length>1;
+  function showOptions(){
+    dialog("选择最接近的吃法",'<p class="help">'+esc(brand)+' 返回了不同估算，选一项可继续核对。</p><div class="estimate-options">'+
+      options.map((d,i)=>'<button type="button" data-estimate="'+i+'"><strong>'+esc(d.name)+' · '+fmt(d.amount)+' '+esc(d.unit)+'</strong><span>'+esc(d.desc)+'</span><small>'+line(d.n)+'</small></button>').join("")+'</div>');
+    $("sheetBody").querySelectorAll("[data-estimate]").forEach(button=>{
+      button.onclick=()=>review(options[Number(button.dataset.estimate)]);
+    });
+  }
+  function backButton(){
+    if(!multiple)return;
+    $("sheetBody").insertAdjacentHTML("afterbegin",'<button type="button" id="otherEstimates" class="minor">‹ 重选估算</button>');
+    $("otherEstimates").onclick=showOptions;
+  }
+  function review(draft){
+    const source=brand+(draft.kind==="label"?" 标签读取":" 估算");
+    const editor=()=>{foodEditor(draft,source);backButton();};
+    const matches=isPhoto?findFoods(catalog,draft.name,5):[];
+    if(!matches.length)return editor();
+    dialog("核对照片匹配",'<p class="help">识别名称：'+esc(draft.name)+'。可选库中已有食物，也可核对本次识别的数值。</p>'+foodRows(matches)+'<button id="useDraft" class="primary wide space">核对本次识别数值</button>');
+    $("sheetBody").querySelectorAll("[data-food]").forEach(b=>b.onclick=()=>pickFood(lookup.get(b.dataset.food)));
+    $("useDraft").onclick=editor;backButton();
+  }
+  if(multiple)showOptions();else review(options[0]);
+}
 function aiDialog(name,image=""){
-  if(!native?.hasKey("openai")&&!native?.hasKey("deepseek"))return missingKeys();
+  if(!hasRecognitionApi())return missingKeys();
   const version=modalVersion;
-  dialog(image?"识别食物照片":"联网查询食物",(image?'<img id="photoPreview" alt="待识别食物照片" src="'+image+'">':'')+'<label>'+(image?"补充品牌、杯型、甜度或重量":"食物名称及规格")+'<input id="hint" placeholder="例如：一份鸭腿饭，米饭吃了一半" maxlength="400" value="'+esc(name)+'"></label><p class="help">识别后可核对每 100 g、每份或每杯的数值，再保存到本机。</p><p id="aiStatus" class="error" role="status"></p><div class="actions"><button id="ask" class="primary">开始识别</button><button id="manualAI">手动填写</button></div>');
+  dialog(image?"识别食物照片":"联网查询食物",(image?'<img id="photoPreview" alt="待识别食物照片" src="'+image+'">':'')+'<label>'+(image?"补充描述（可留空）":"食物名称或日常吃法")+'<input id="hint" placeholder="例如：一份鸭腿饭，米饭吃了一半" maxlength="400" value="'+esc(name)+'"></label><p class="help">可以只写名称，也可以写一碗、一杯或一份。份量不确定时可从估算结果中选择。</p><p id="aiStatus" class="error" role="status"></p><div class="actions"><button id="ask" class="primary">开始识别</button><button id="manualAI">手动填写</button></div>');
   $("manualAI").onclick=()=>{modalVersion++;foodEditor({name:$("hint").value});};
   $("ask").onclick=async()=>{
     const hint=$("hint").value.trim();
     if(!hint&&!image)return toast("请输入食物名称");
     $("ask").disabled=true;const errors=[];
     for(const [id,brand] of [["openai","OpenAI"],["deepseek","DeepSeek"]]){
-      if(!native.hasKey(id))continue;
+      if(!allowsProvider(id)||!native.hasKey(id))continue;
       $("aiStatus").textContent="正在向 "+brand+" 查询…";
       try{
         const data=await requestAI(id,hint,image);if(version!==modalVersion)return;
-        const d=JSON.parse(data);
-        if(d.status==="unknown")throw Error("信息不足，请补充品牌、规格或清晰标签。");
-        validateDraft(d);
-        if(typeof d.desc!=="string" || !["label","estimate"].includes(d.kind))throw Error("识别格式不完整");
-        const source=brand+(d.kind==="label"?" 标签读取":" 估算");
-        // A photographed brand or dish may already have a local record.
-        const matches=findFoods(catalog,d.name,5);
-        if(image&&matches.length){
-          dialog("核对照片匹配",'<p class="help">识别名称：'+esc(d.name)+'。可以采用库中已有条目，或核对本次照片读数。</p>'+foodRows(matches)+'<button id="useDraft" class="primary wide space">核对本次识别数值</button>');
-          document.querySelectorAll("#sheetBody [data-food]").forEach(b=>b.onclick=()=>pickFood(lookup.get(b.dataset.food)));$("useDraft").onclick=()=>foodEditor(d,source);
-        }else foodEditor(d,source);
+        reviewOptions(recognitionOptions(JSON.parse(data)),brand,Boolean(image));
         photo="";return;
       }catch(e){if(version!==modalVersion)return;errors.push(brand+"："+e.message);}
     }

@@ -78,7 +78,7 @@ def run():
         nav("foods");page.locator("#query").fill("花生燕麦早餐杯"+"超长名称"*14)
         page.locator("#manual").click()
         expect(page.locator("#energyUnit")).to_have_value("kJ")
-        assert page.locator("#baseUnit option").all_text_contents()==["g","ml","份"]
+        assert {"g","ml","份","杯","碗","其他单位…"}.issubset(page.locator("#baseUnit option").all_text_contents())
         page.locator("#baseUnit").select_option("份")
         expect(page.locator("#basis")).to_have_value("1")
         for metric,value in {"kcal":"418.4","carb":"10","fat":"4","protein":"5"}.items():

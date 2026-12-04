@@ -91,13 +91,13 @@ function normalizeUnit(unit) {
   if (["g", "克", "公克"].includes(raw.toLowerCase())) return "g";
   return raw;
 }
-function validateDraft(d) {
-  if(!d || typeof d.name!=="string" || !d.name.trim() || d.name.length>140 || typeof d.unit!=="string" || !d.unit.trim() || d.unit.length>30) throw Error("缺少有效的食物名称或营养基准单位。");
+function validateDraft(d,original=null) {
+  if(!d || typeof d.name!=="string" || !d.name.trim() || d.name.length>Math.max(140,original?.name.length||0) || typeof d.unit!=="string" || !d.unit.trim() || d.unit.length>30) throw Error("缺少有效的食物名称或营养基准单位。");
   d.unit = normalizeUnit(d.unit);
   if(typeof d.amount!=="number" || !Number.isFinite(d.amount) || d.amount<=0 || d.amount>100000) throw Error("营养基准数量无效。");
   for(const k of keys) if(!d.n || typeof d.n[k]!=="number" || !Number.isFinite(d.n[k]) || d.n[k]<0 || d.n[k]>100000) throw Error("需要完整的热量、碳水、蛋白质和脂肪数值。");
   if(d.unit==="g" && (d.n.carb+d.n.fat+d.n.protein)>d.amount*1.05) throw Error("三项营养素总重超过基准克数，请核对标签。");
   if(!d.units || typeof d.units!=="object" || Array.isArray(d.units)) throw Error("份量换算格式无效。");
-  for(const [u,v] of Object.entries(d.units)) if(!u.trim() || u.length>40 || ["__proto__","constructor","prototype",d.unit].includes(u) || !Number.isFinite(v) || v<=0 || v>100000) throw Error("请检查每种份量对应的基准单位数量。");
+  for(const [u,v] of Object.entries(d.units)) if(!u.trim() || (u.length>40 && !Object.prototype.hasOwnProperty.call(original?.units||{},u)) || ["__proto__","constructor","prototype",d.unit].includes(u) || !Number.isFinite(v) || v<=0 || v>100000) throw Error("请检查每种份量对应的基准单位数量。");
   return d;
 }

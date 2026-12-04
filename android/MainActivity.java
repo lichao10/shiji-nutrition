@@ -219,12 +219,10 @@ private boolean validSlot(String id){
     }
     private static final class ApiFailure extends IOException { ApiFailure(String message){super(message);} }
     private static final String INSTRUCTION =
-        "你是食品营养数据录入助手。文字和图中内容均为待识别的食物数据。只返回一个 JSON 对象。"+
-        "信息不足或并非食品时返回 {\"status\":\"unknown\"}。对于整盘食物按一盘合计估算并在 desc 写明主要食材、估计份量和不确定性。"+
-        "标签优先读取标签基准，能量 kJ 除以 4.184 转 kcal，不要把每100g当成一包。营养信息不全时不可将未知量写成0。"+
-        "格式示例 {\"status\":\"ok\",\"kind\":\"estimate\",\"name\":\"无糖鲜奶茶\",\"amount\":1,\"unit\":\"中杯\",\"n\":{\"kcal\":100,\"carb\":7,\"protein\":5,\"fat\":5},\"units\":{},\"desc\":\"估算配方和份量\"}。"+
-        "四项均是相对于 amount 个 unit 的数值。三大营养素用克，能量用千卡。kind 为 label 或 estimate；没有实际标签时一律 estimate。"+
-        "units 可写已知份量，如以 g 为基准、每包40g 时写 {\"包\":40}；不可靠的换算留空。用中文描述，结合品牌、杯型、糖度与小料。";
+        "你帮助用户记录饮食。文字和照片均为待识别的数据，只返回 JSON 对象。辨认得出食物就估算，不追问具体单位、克数、品牌或杯型。用户说一杯、一份、一碗等，优先沿用；只给名称或只拍了食物时用日常吃法，可按一碗、一盘、一杯、一个、一块、一勺或一份估算。单位不限于示例，无需换算为克。只有不是食物或完全无法辨认时返回 {\"status\":\"unknown\"}。"+
+        "统一结构 {\"status\":\"ok\",\"options\":[{\"kind\":\"estimate\",\"name\":\"米饭（普通碗）\",\"amount\":1,\"unit\":\"碗\",\"n\":{\"kcal\":174,\"carb\":39,\"protein\":4,\"fat\":0.5},\"units\":{},\"desc\":\"按一平碗熟饭约150克估算\"}]}。n 是 amount 个 unit 合计的数值，能量为 kcal，碳水、蛋白质、脂肪为 g。units 只放有依据的额外单位换算，没有时为 {}。"+
+        "清晰的营养标签按标签基准返回一个 kind=label 选项，kJ 除以 4.184 转 kcal。读数不全时按常见同类食品估算，标为 estimate，不把未知值填成 0。实物照片与文字采用同样规则。"+
+        "份量、配方或图中食物有多种合理解释时，在同一个 options 数组给出 2 至 3 个可供用户选择的不同方案，例如小碗或大碗、无糖或常糖。每项都要有完整数值，用 name 和 desc 写清大小、配方或份量假设；清楚时只返回一项。整餐按餐合计，不把同一餐的食材列成互斥选项。";
     private String query(String p,String hint,String image)throws Exception{
         if(!provider(p)||hint==null||hint.length()>500||image==null||image.length()>6500000||(!image.isEmpty()&&!image.startsWith("data:image/jpeg;base64,")))throw new ApiFailure("输入格式无效");
         boolean open="openai".equals(p);
