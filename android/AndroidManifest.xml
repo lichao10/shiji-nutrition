@@ -1,10 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shiji.nutrition" android:versionCode="9" android:versionName="1.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shiji.nutrition" android:versionCode="10" android:versionName="1.9">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
   <application android:label="食记" android:icon="@drawable/plate" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
     <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
     <provider android:name=".CameraImageProvider" android:authorities="app.shiji.nutrition.camera" android:exported="false" android:grantUriPermissions="true"/>
+    <provider android:name=".UpdateProvider" android:authorities="app.shiji.nutrition.updates" android:exported="false" android:grantUriPermissions="true"/>
   </application>
 </manifest>

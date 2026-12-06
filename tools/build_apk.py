@@ -41,7 +41,8 @@ with tempfile.TemporaryDirectory(prefix="shiji-") as tmp:
         shutil.copyfile(ROOT/"assets"/name, assets/name)
     run(tools/"aapt.exe","package","-f","-M",ROOT/"android/AndroidManifest.xml","-S",ROOT/"android/res",
         "-A",assets,"-I",platform,"-F",unsigned)
-    run(jdk/"javac.exe","-encoding","UTF-8","--release","8","-classpath",platform,"-d",classes,ROOT/"android/MainActivity.java",ROOT/"android/CameraImageProvider.java")
+    run(jdk/"javac.exe","-encoding","UTF-8","--release","8","-classpath",platform,"-d",classes,ROOT/"android/MainActivity.java",ROOT/"android/CameraImageProvider.java",
+        ROOT/"android/AppUpdater.java",ROOT/"android/UpdateProvider.java")
     run(jdk/"jar.exe","cf",buf/"classes.jar","-C",classes,".")
     run(java,"-cp",tools/"lib/d8.jar","com.android.tools.r8.D8","--min-api","26","--lib",platform,
         "--output",buf,buf/"classes.jar")

@@ -24,6 +24,7 @@ import java.net.URL;
 public final class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> upload;
+    private AppUpdater updater;
     private Uri cameraOutput;
     private volatile boolean cameraRequested;
     private final ExecutorService network = Executors.newFixedThreadPool(2);
@@ -32,6 +33,7 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        updater = new AppUpdater(this, network, saved);
         getWindow().setStatusBarColor(0xfff4f5fa);
         getWindow().setNavigationBarColor(0xff454d97);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -89,8 +91,21 @@ public final class MainActivity extends Activity {
         web.loadUrl(ORIGIN + "index.html");
         retireFolderGrant();
     }
+    @Override protected void onResume() {
+        super.onResume();
+        updater.onResume();
+    }
+    @Override protected void onPause() {
+        updater.onPause();
+        super.onPause();
+    }
+    @Override protected void onSaveInstanceState(Bundle out) {
+        updater.saveState(out);
+        super.onSaveInstanceState(out);
+    }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==AppUpdater.PERMISSION_REQUEST){updater.permissionResult();return;}
         if(request==43)finishCapture(result==RESULT_OK);
         if(request==41 && upload!=null) {
             Uri uri = result==RESULT_OK && data!=null ? data.getData() : null;
@@ -122,6 +137,7 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("window.goBack ? window.goBack() : false", val->{if(!"true".equals(val))finish();});
     }
     @Override protected void onDestroy(){
+        updater.stop();
         network.shutdownNow();
         if(upload!=null){upload.onReceiveValue(null);upload=null;}
         web.removeJavascriptInterface("FoodDevice");
@@ -172,15 +188,8 @@ private boolean validSlot(String id){
             Base64.encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
     }
     public final class Bridge {
-        @JavascriptInterface public void openUpdate(String version){
-            if(version==null || !version.matches("[0-9]+(?:\\.[0-9]+){1,2}"))return;
-            Uri file=Uri.parse("https://github.com/lichao10/shiji-nutrition/releases/download/v"+version+"/Shiji-"+version+".apk");
-            runOnUiThread(()->{
-                try{ startActivity(new Intent(Intent.ACTION_VIEW,file)); }
-                catch(android.content.ActivityNotFoundException e){
-                    android.widget.Toast.makeText(MainActivity.this,"请在浏览器打开食记的 GitHub 发布页",android.widget.Toast.LENGTH_LONG).show();
-                }
-            });
+        @JavascriptInterface public void openUpdate(String version, int code){
+            runOnUiThread(()->updater.start(version, code));
         }
         @JavascriptInterface public void captureNext(boolean capture){cameraRequested=capture;}
         @JavascriptInterface public String readData(){return prefs().getString("state","");}

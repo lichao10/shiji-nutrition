@@ -38,6 +38,15 @@ def run():
         page.locator("#getUpdate").click()
         assert page.evaluate("window.lastOpened").endswith(f"/v{next_version}/Shiji-Desktop.html")
         page.locator("#close").click()
+        page.evaluate("FoodDevice.openUpdate=(version,code)=>{window.installArgs=[version,code]}")
+        page.locator("#viewUpdate").click()
+        expect(page.locator("#getUpdate")).to_have_text("下载并安装")
+        page.evaluate("window.lastOpened=null")
+        page.locator("#getUpdate").click()
+        assert page.evaluate("window.installArgs")==[next_version,local["versionCode"]+1]
+        assert page.evaluate("window.lastOpened") is None
+        page.evaluate("delete FoodDevice.openUpdate")
+        page.locator("#close").click()
         page.locator("#dismissUpdate").click()
         page.reload()
         expect(page.locator("h1")).to_have_text("今日饮食")

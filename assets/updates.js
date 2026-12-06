@@ -21,10 +21,11 @@ function showRelease(info){
   const newer=info.versionCode>installedVersion.versionCode;
   dialog((newer?"发现新版本 · ":"当前版本 · ")+info.version,
     '<ul class="release-notes">'+info.changes.map(line=>'<li>'+esc(line)+'</li>').join("")+'</ul>'+
-    (newer?'<button id="getUpdate" class="primary wide">下载'+(native?.openUpdate?'新版 APK':'新版电脑版')+'</button>':''));
+    (newer && native?.openUpdate?'<p class="help">首次更新时，请允许食记安装应用。返回后，在系统弹窗中确认安装。</p>':'')+
+    (newer?'<button id="getUpdate" class="primary wide">'+(native?.openUpdate?'下载并安装':'下载新版电脑版')+'</button>':''));
   if(!newer)return;
   $("getUpdate").onclick=()=>{
-    if(native?.openUpdate){native.openUpdate(info.version);return;}
+    if(native?.openUpdate){native.openUpdate(info.version,info.versionCode);return;}
     window.open(releasesUrl+"/download/v"+info.version+"/Shiji-Desktop.html","_blank","noopener,noreferrer");
   };
 }
