@@ -15,9 +15,8 @@ function save(){
   else localStorage.setItem("shiji.v1",raw);
 }
 function change(fn){const previous=clone(state);try{fn();save();}catch(e){state=previous;refreshCatalog();throw e;}}
-let localFoods=[], allSources=false;
+let localFoods=[];
 function refreshCatalog(){
-  allSources=state.catalogScope==="all";
   const foods=state.foodEdits?base.map(food=>state.foodEdits[food.id]?{...food,...state.foodEdits[food.id]}:food):base;
   localFoods=state.custom.concat(foods.filter(f=>!f.source.startsWith("USDA")));
   catalog=localFoods.concat(foods.filter(f=>f.source.startsWith("USDA")));
@@ -35,11 +34,32 @@ function mealPicker(selected=usualMeal(),id="meal"){
   const options=Object.entries(mealNames).filter(([id])=>id!=="unknown"||selected===id);
   return '<label class="meal-picker">餐次<select id="'+id+'">'+options.map(([id,name])=>'<option value="'+id+'" '+(id===selected?'selected':'')+'>'+name+'</option>').join("")+'</select></label>';
 }
+function newestEntries(entries){
+  // Retain storage indices so changing or deleting a displayed row affects the right meal.
+  return entries.map((e,i)=>({e,i})).reverse();
+}
 function mealGroups(entries){
-  return Object.entries(mealNames).map(([id,name])=>({id,name,items:entries.map((e,i)=>({e,i})).filter(({e})=>(Object.prototype.hasOwnProperty.call(mealNames,e.meal)?e.meal:"unknown")===id)})).filter(group=>group.items.length);
+  const groups=[],firstGroup=new Map();
+  for(const item of newestEntries(entries)){
+    const meal=item.e.meal;
+    const name=Object.prototype.hasOwnProperty.call(mealNames,meal)?mealNames[meal]:mealNames.unknown;
+    let group=groups[groups.length-1];
+    if(group?.name!==name){
+      group={name,items:[]};
+      groups.push(group);
+      if(!firstGroup.has(name)){
+        firstGroup.set(name,group);
+        group.kcal=0;
+      }
+    }
+    group.items.push(item);
+    firstGroup.get(name).kcal+=item.e.n.kcal;
+  }
+  return groups;
 }
 function diaryEntries(entries){
-  return mealGroups(entries).map(({name,items})=>'<section class="meal-group"><div class="spread meal-head"><h3>'+name+'</h3><small>'+fmt(sumEntries(items.map(item=>item.e)).kcal,0)+' 千卡</small></div>'+
+  return mealGroups(entries).map(({name,items,kcal})=>'<section class="meal-group"><div class="spread meal-head"><h3>'+name+'</h3>'+
+    (kcal===undefined?'':'<small>本餐共 '+fmt(kcal,0)+' 千卡</small>')+'</div>'+
     items.map(({e,i})=>'<div class="entry"><div><strong>'+esc(e.name)+'</strong><br><small>'+fmt(e.qty)+' '+esc(e.unit)+' · '+fmt(e.n.kcal,0)+' 千卡</small></div><button class="minor" data-edit="'+i+'">调整</button></div>').join("")+'</section>').join("");
 }
 function toast(message){$("toast").textContent=message;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,3500);}
@@ -95,13 +115,74 @@ function renderToday(){
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=+b.dataset.edit;const entry=d.entries[i];pickFood(foodForEntry(entry),i);});
 }
 function foodSummary(f){return fmt(f.n.kcal,0)+" 千卡 / "+fmt(f.amount)+" "+esc(f.unit);}
-function foodRows(list){return list.map(f=>'<button class="foodrow" data-food="'+esc(f.id)+'"><span class="foodtext"><strong>'+esc(f.name)+'</strong><small>'+foodSummary(f)+' · '+esc(f.source)+'</small></span><em>›</em></button>').join("");}
-function renderFoods(){
-  $("main").innerHTML='<div class="head"><h1>食物库</h1><small>'+fmt((allSources?catalog:localFoods).length,0)+' 项</small></div><div class="panel foodsearch"><form id="searchForm" class="search"><input id="query" type="search" placeholder="搜索名称、品牌或食材" aria-label="食物名称" maxlength="140" value="'+esc(query)+'"><button class="primary">查找</button></form><div id="searchTags"></div></div><div class="food-tools"><button id="unlisted">联网查询</button><button id="photo">照片识别</button><button id="manual">自建食物</button></div><div class="spread section"><h2 id="resultsTitle"></h2><select id="sourceScope" aria-label="食物库范围"><option value="local">中文优先库</option><option value="all">含国际库</option></select></div><div class="panel" id="results"></div><button id="moreFoods" class="wide minor">显示更多食物</button>';
-  $("sourceScope").value=allSources?"all":"local";$("sourceScope").onchange=e=>{const scope=e.target.value;change(()=>{state.catalogScope=scope;});allSources=scope==="all";renderFoods();};
-  const visible=allSources?catalog:localFoods;
-  let limit=24;
-  const update=()=>{query=$("query").value;const hits=query.trim()?findFoods(visible,query,limit+1):visible.slice(0,limit+1);$("moreFoods").hidden=hits.length<=limit;$("resultsTitle").textContent=query.trim()?"本机匹配":"常用与自建食物";$("results").innerHTML=foodRows(hits.slice(0,limit))||'<p class="empty">食物库里还没有匹配项。</p>';};
+function foodsForScope(scope){
+  let foods=localFoods;
+  if(scope==="all")foods=catalog;
+  if(scope==="custom")foods=state.custom;
+  if(scope==="favorites")foods=(state.favoriteIds||[]).map(id=>lookup.get(id)).filter(Boolean);
+  if(!foods.length)return [];
+  // Older diaries only have meal dates and insertion order. Stable ties preserve that order.
+  const lastUse=new Map();
+  for(const day of Object.keys(state.days).sort().reverse()){
+    const entries=state.days[day].entries||[];
+    for(let i=entries.length-1;i>=0;i--){
+      const {foodId,loggedAt=0}=entries[i];
+      if(!lastUse.has(foodId) || loggedAt>lastUse.get(foodId))lastUse.set(foodId,loggedAt);
+    }
+  }
+  if(!lastUse.size)return foods;
+  const allowed=new Set(foods.map(f=>f.id));
+  const recent=[...lastUse].filter(([id])=>allowed.has(id)).sort((a,b)=>b[1]-a[1]);
+  return recent.map(([id])=>lookup.get(id)).concat(foods.filter(f=>!lastUse.has(f.id)));
+}
+function favoriteButton(food,detail=false){
+  const on=state.favoriteIds?.includes(food.id) || false;
+  const action=on?"取消收藏":"收藏";
+  return '<button type="button" class="favorite'+(detail?' favorite-detail':'')+'" data-favorite="'+esc(food.id)+'" aria-label="'+action+' '+esc(food.name)+'" aria-pressed="'+on+'">'+
+    '<span aria-hidden="true">'+(on?'★':'☆')+'</span>'+(detail?'<span class="favorite-label">'+(on?'已收藏':'收藏')+'</span>':'')+'</button>';
+}
+function toggleFavorite(food){
+  const favorites=state.favoriteIds||[],wasFavorite=favorites.includes(food.id);
+  change(()=>{state.favoriteIds=wasFavorite?favorites.filter(id=>id!==food.id):[food.id,...favorites];});
+  if(page==="foods" && state.catalogScope==="favorites"){
+    renderFoods(Math.max(24,$("results").querySelectorAll(".foodrow").length));
+  }
+  for(const button of document.querySelectorAll("[data-favorite]")){
+    if(button.dataset.favorite!==food.id)continue;
+    button.setAttribute("aria-pressed",String(!wasFavorite));
+    button.setAttribute("aria-label",(wasFavorite?"收藏 ":"取消收藏 ")+food.name);
+    button.firstElementChild.textContent=wasFavorite?"☆":"★";
+    const label=button.querySelector(".favorite-label");
+    if(label)label.textContent=wasFavorite?"收藏":"已收藏";
+  }
+  toast(wasFavorite?"已取消收藏":"已加入我的收藏");
+}
+function foodRows(list,withFavorites=false){
+  return list.map(f=>{
+    const row='<button class="foodrow" data-food="'+esc(f.id)+'"><span class="foodtext"><strong>'+esc(f.name)+'</strong><small>'+foodSummary(f)+' · '+esc(f.source)+'</small></span><em>›</em></button>';
+    return withFavorites?'<div class="food-result">'+row+favoriteButton(f)+'</div>':row;
+  }).join("");
+}
+function renderFoods(limit=24){
+  const scope=state.catalogScope||"local";
+  const visible=foodsForScope(scope);
+  $("main").innerHTML='<div class="head"><h1>食物库</h1><small>'+fmt(visible.length,0)+' 项</small></div><div class="panel foodsearch"><form id="searchForm" class="search"><input id="query" type="search" placeholder="搜索名称、品牌或食材" aria-label="食物名称" maxlength="140" value="'+esc(query)+'"><button class="primary">查找</button></form><div id="searchTags"></div></div><div class="food-tools"><button id="unlisted">联网查询</button><button id="photo">照片识别</button><button id="manual">自建食物</button></div><div class="spread section"><h2 id="resultsTitle"></h2><select id="sourceScope" aria-label="食物库范围"><option value="local">中文优先库</option><option value="all">含国际库</option><option value="custom">自建库</option><option value="favorites">我的收藏</option></select></div><div class="panel" id="results"></div><button id="moreFoods" class="wide minor">显示更多食物</button>';
+  $("sourceScope").value=scope;
+  $("sourceScope").onchange=e=>{
+    change(()=>{state.catalogScope=e.target.value;});
+    renderFoods();
+  };
+  const update=()=>{
+    query=$("query").value;
+    const hits=query.trim()?findFoods(visible,query,limit+1):visible.slice(0,limit+1);
+    $("moreFoods").hidden=hits.length<=limit;
+    const titles={custom:"自建与识别保存",favorites:"已收藏食物"};
+    $("resultsTitle").textContent=query.trim()?"本机匹配":titles[scope]||"最近记录与常用";
+    let empty="当前范围内没有匹配的食物。";
+    if(!visible.length && scope==="favorites")empty="点食物旁的 ☆，就能在这里找到它。";
+    if(!visible.length && scope==="custom")empty="自建食物和识别后保存的食物会出现在这里。";
+    $("results").innerHTML=foodRows(hits.slice(0,limit),true)||'<p class="empty">'+empty+'</p>';
+  };
   const selected=tagList().includes(query)?[query]:[];
   const redrawTags=tagPicker($("searchTags"),selected,(tags,action,name)=>{
     if(action==="create")return;
@@ -111,9 +192,14 @@ function renderFoods(){
     limit=24;update();
   });
   $("query").oninput=()=>{limit=24;selected.splice(0,selected.length,...(tagList().includes($("query").value)?[$("query").value]:[]));redrawTags();update();};$("moreFoods").onclick=()=>{limit+=40;update();};update();
-  $("searchForm").onsubmit=e=>{e.preventDefault();update();$("query").blur();if(query.trim() && Object.keys(providerNames).some(allowsProvider) && !findFoods(visible,query,1).length)aiDialog(query.trim());};
+  $("searchForm").onsubmit=e=>{e.preventDefault();update();$("query").blur();if(scope!=="favorites" && scope!=="custom" && query.trim() && Object.keys(providerNames).some(allowsProvider) && !findFoods(visible,query,1).length)aiDialog(query.trim());};
   $("unlisted").onclick=()=>aiDialog(query.trim());$("manual").onclick=()=>foodEditor({name:query.trim()});$("photo").onclick=choosePhoto;
-  $("results").onclick=e=>{const b=e.target.closest("[data-food]");if(b)pickFood(lookup.get(b.dataset.food));};
+  $("results").onclick=e=>{
+    const star=e.target.closest("[data-favorite]");
+    if(star)return toggleFavorite(lookup.get(star.dataset.favorite));
+    const row=e.target.closest("[data-food]");
+    if(row)pickFood(lookup.get(row.dataset.food));
+  };
 }
 function foodForEntry(entry) {
   if(entry.basis)return {...entry.basis,id:entry.foodId,name:entry.name,source:"饮食记录",desc:"按记入时的营养表和包装换算。"};
@@ -151,6 +237,7 @@ function removeCustomFood(food) {
         for (const entry of day.entries)
           if(entry.foodId===food.id && !entry.basis)entry.basis=basis;
       state.custom=state.custom.filter(item=>item.id!==food.id);
+      if(state.favoriteIds)state.favoriteIds=state.favoriteIds.filter(id=>id!==food.id);
       if(state.foodPacks)delete state.foodPacks[food.id];
     });
     basket=basket.filter(candidate=>candidate.food.id!==food.id);
@@ -167,7 +254,14 @@ function pickFood(f,index=null){
   const original=f,entry=index===null?null:viewDay().entries[index];
   if(!entry)f=packedFood(f);
   dialog(f.name,'<p class="sub">'+esc(f.source)+(state.foodEdits?.[f.id]&&!entry?' · 本机已编辑':'')+'</p><p class="help">'+esc(f.desc)+'</p><div class="panel"><b>每 '+fmt(f.amount)+' '+esc(f.unit)+'</b><p class="summaryline">'+line(f.n)+'</p></div><div class="grid2"><label>食用数量<input id="qty" type="number" min="0.01" max="100000" step="any" value="'+(entry?entry.qty:f.pack?1:defaultQty(f))+'"></label><label>单位<select id="unit">'+opts(f,entry?.unit||f.pack?.unit||f.unit)+'</select></label></div>'+mealPicker(entry?(entry.meal||"unknown"):usualMeal())+'<p class="help" id="equiv"></p><p class="summaryline" id="preview"></p><div class="actions"><button id="add" class="primary">'+(entry?"保存调整":"记入 "+date.slice(5))+'</button><button id="alternate" class="'+(entry?"danger":"")+'">'+(entry?"删除此记录":"加入配餐")+'</button></div>');
-if(!entry){
+  if(lookup.has(f.id)){
+    const food=lookup.get(f.id);
+    const source=$("sheetBody").querySelector(".sub");
+    source.classList.add("food-source");
+    source.insertAdjacentHTML("beforeend",favoriteButton(food,true));
+    source.querySelector(".favorite").onclick=()=>toggleFavorite(food);
+  }
+  if(!entry){
     $("sheetBody").insertAdjacentHTML("beforeend",'<div class="actions space"><button class="minor" id="editNutrition">编辑食物数据</button><button class="minor" id="editPack">食用包装'+(f.pack?' · 每'+esc(f.pack.unit)+' '+fmt(f.pack.size)+' '+esc(f.unit):'')+'</button></div>');
     $("editNutrition").onclick=()=>foodEditor(original,"",original);
     $("editPack").onclick=()=>configurePack(original);
@@ -182,7 +276,7 @@ if(!entry){
   $("qty").step=f.pack?"1":"any";
   const update=()=>{const q=+$("qty").value,u=$("unit").value,ok=q>0&&q<=100000&&(!f.pack||Number.isInteger(q));const planOk=ok&&(!wholeForPlan(f,u)||Number.isInteger(q));const factor=f.units[u];$("equiv").textContent=u===f.unit?"":factor<0.05?"1 "+f.unit+" ≈ "+fmt(1/factor,1)+" "+u:"1 "+u+" = "+fmt(factor,3)+" "+f.unit;$("preview").textContent=ok?line(amountOf(f,q,u)):(f.pack?"整包装数量须为正整数。":"请输入大于 0 的食用数量。");if(ok && !planOk && !entry)$("preview").textContent+=" · 配餐按整"+u+"计算";$("add").disabled=!ok;$("alternate").disabled=!entry&&!planOk;};
   $("qty").oninput=update;$("unit").onchange=()=>{$("qty").value=["g","ml"].includes($("unit").value)?100:1;update();};update();
-  $("add").onclick=()=>{const e=logEntry(f,+$("qty").value,$("unit").value,$("meal").value);change(()=>{const d=ensureDay();if(entry)d.entries[index]={...entry,meal:e.meal,qty:e.qty,unit:e.unit,n:e.n};else d.entries.push(e);});go("today");toast(entry?"记录已更新":"已记入饮食日记");};
+  $("add").onclick=()=>{const e=logEntry(f,+$("qty").value,$("unit").value,$("meal").value);change(()=>{const d=ensureDay();if(entry)d.entries[index]={...entry,meal:e.meal,qty:e.qty,unit:e.unit,n:e.n};else d.entries.push({...e,loggedAt:Date.now()});});go("today");toast(entry?"记录已更新":"已记入饮食日记");};
   $("alternate").onclick=()=>{if(entry){change(()=>ensureDay().entries.splice(index,1));go("today");toast("已删除这条记录");}else{const u=$("unit").value;const max=+$("qty").value;const c={food:f,unit:u,max,step:portionStep(f,u,max)};basket=basket.filter(v=>v.food.id!==f.id).concat(c);go("plan");toast("已加入配餐，数量作为本次可用上限");}};
 }
 function renderPlan(){
@@ -194,7 +288,7 @@ function renderPlan(){
   $("choose").onclick=()=>{query="";go("foods");};
   document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{basket.splice(+b.dataset.remove,1);renderPlan();});
   document.querySelectorAll("[data-limit]").forEach(b=>b.onclick=()=>{const c=basket[+b.dataset.limit],whole=wholeForPlan(c.food,c.unit);dialog("本次可用量",'<p>'+esc(c.food.name)+'</p><label>最多可吃（'+esc(c.unit)+'）<input id="max" type="number" min="'+(whole?"1":"0.01")+'" step="'+(whole?"1":"any")+'" value="'+c.max+'"></label><button class="primary wide" id="setMax">更新建议</button>');$("setMax").onclick=()=>{const n=+$("max").value;if(!(n>0&&n<=100000))return toast("请填写有效的可用量");if(whole&&!Number.isInteger(n))return toast("请填写整数"+c.unit);c.max=n;c.step=portionStep(c.food,c.unit,n);closeSheet();renderPlan();};});
-  if($("takePlan"))$("takePlan").onclick=()=>{change(()=>ensureDay().entries.push(...planned.map(e=>({...e,meal:$("planMeal").value}))));basket=[];go("today");toast("配餐已记入当天");};
+  if($("takePlan"))$("takePlan").onclick=()=>{change(()=>ensureDay().entries.push(...planned.map(e=>({...e,meal:$("planMeal").value,loggedAt:Date.now()}))));basket=[];go("today");toast("配餐已记入当天");};
 }
 async function boot(){
   try{const response=await fetch("foods.json");if(!response.ok)throw Error("无法读取内置食物库");base=await response.json();installedVersion=await readBundledVersion();state=startState();refreshCatalog();render();refreshUpdateBanner();checkUpdate();}

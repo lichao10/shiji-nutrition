@@ -34,7 +34,7 @@ function daysTable(days) {
     const d=days[i];
     if(!d.total)continue;
     rows.push(`<tr data-history-index="${i}"><th scope="row"><button class="table-date" data-day-index="${i}">${esc(d.iso.slice(5))}</button></th>
-      <td class="dishes"><div class="dish-wrap"><span class="dish-preview">${d.entries.map(e=>esc(e.name)).join("、")}</span><button class="dish-toggle" aria-expanded="false" aria-controls="dishes-${i}" hidden>展开</button></div>
+      <td class="dishes"><div class="dish-wrap"><span class="dish-preview">${newestEntries(d.entries).map(({e})=>esc(e.name)).join("、")}</span><button class="dish-toggle" aria-expanded="false" aria-controls="dishes-${i}" hidden>展开</button></div>
       <div id="dishes-${i}" class="dish-details" hidden>${mealGroups(d.entries).map(g=>`<p><b>${g.name}</b> ${g.items.map(({e})=>esc(e.name)+" "+fmt(e.qty)+" "+esc(e.unit)).join("、")}</p>`).join("")}</div></td>
       ${keys.map(k=>`<td class="intake-cell" ${intakeStyle(d.total[k],d.target[k])}>${fmt(d.total[k],k==="kcal"?0:1)}</td>`).join("")}</tr>`);
   }
@@ -136,7 +136,7 @@ function renderHistory(selectedDate=date){
       visible.filter(k=>pointSets[k][selected]).map(k=>`<circle cx="${cx}" cy="${pointSets[k][selected][1]}" r="5" fill="${graphColors[k]}" stroke="white" stroke-width="1.7"/>`).join(""):"";
     $("historyDetail").innerHTML=`<div class="spread"><h2>${d.iso}</h2><span class="tag">${typeName[d.type]}</span></div>`+
       (d.total?`<div class="readings">${keys.map(k=>`<div><small>${LABEL[k]}</small><strong>${fmt(d.total[k],k==="kcal"?0:1)} <small>${unitFor(k)}</small></strong></div>`).join("")}</div>
-      <div class="day-foods">${d.entries.map(e=>`<div class="spread"><span>${mealNames[e.meal]||mealNames.unknown} · ${esc(e.name)}</span><small>${fmt(e.qty)} ${esc(e.unit)}</small></div>`).join("")}</div>`:'<p class="empty">当天尚无饮食记录。</p>')+
+      <div class="day-foods">${newestEntries(d.entries).map(({e})=>`<div class="spread"><span>${mealNames[e.meal]||mealNames.unknown} · ${esc(e.name)}</span><small>${fmt(e.qty)} ${esc(e.unit)}</small></div>`).join("")}</div>`:'<p class="empty">当天尚无饮食记录。</p>')+
       `<button id="openDiary" class="minor">${d.total?"查看或调整当天记录":"为这一天记饮食"}</button>`;
     document.querySelectorAll("[data-history-index]").forEach(row=>row.classList.toggle("selected-day",+row.dataset.historyIndex===selected));
     $("openDiary").onclick=()=>{date=d.iso;basket=[];go(d.total?"today":"foods");};

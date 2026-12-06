@@ -43,7 +43,8 @@ with sync_playwright() as pw:
     search("盒装牛奶");pick("meal-milk");click("add")
     page.reload();expect(loc(".entry")).to_have_count(2)
     loc('[data-edit="0"]').click();loc("#qty").fill("0.5");click("add")
-    assert "0.5" in loc(".entry").first.inner_text()
+    assert "0.5" in loc('.entry:has([data-edit="0"])').inner_text()
+    expect(loc("[data-edit]").first).to_have_attribute("data-edit","1")
     nav("plan");click("choose");loc("#query").fill("烤鸡胸肉（去皮熟重）");pick("171477");loc("#qty").fill("150");click("alternate")
     expect(loc("#takePlan")).to_be_visible();click("takePlan")
     assert len(next(iter(state()["days"].values()))["entries"])==3

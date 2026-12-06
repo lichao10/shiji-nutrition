@@ -68,10 +68,18 @@ th:first-child,.dishes,thead th:nth-child(2){text-align:left}
 .line-key:not([hidden]){display:flex;justify-content:flex-start;align-items:center;gap:15px;margin-top:9px;font-size:11px;color:var(--muted)}
 .line-key span:before{content:"";display:inline-block;vertical-align:middle;width:18px;margin-right:5px;border-top:2px solid currentColor}.line-key span+span:before{border-top-style:dashed}
 :root{--danger-bg:#fae4eb;--danger-text:#923953;--button-text:var(--strong)}
-button:not(:where(.foodrow,.table-date,.dish-toggle,.primary,.danger,.on,[data-remove],[data-page],[data-color],[data-metric],[aria-pressed="true"])){color:var(--button-text);background:var(--soft);border-color:transparent}
+button:not(:where(.favorite,.foodrow,.table-date,.dish-toggle,.primary,.danger,.on,[data-remove],[data-page],[data-color],[data-metric],[aria-pressed="true"])){color:var(--button-text);background:var(--soft);border-color:transparent}
 button.primary,.chips .on,.food-tags [aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--on-accent);font-weight:600}
 button.danger,.candidate button[data-remove]{color:var(--danger-text);background:var(--danger-bg);border-color:transparent}
 .swatches button{background:var(--card)}.swatches button[aria-pressed="true"]{color:var(--strong)}
 .graph-filters button[aria-pressed="true"],.day-options button[aria-pressed="true"]{background:var(--soft);color:var(--button-text);border-color:var(--button-text)}
 button[data-page].active{color:var(--strong)}button[data-page].active .icon{background:var(--soft)}
 button.primary:active,button.minor:active,.food-tools button:active{filter:brightness(.94)}
+.food-result,.food-source{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.food-result+.food-result{border-top:1px solid var(--line)}
+.food-result .foodrow{min-width:0;flex:1;border:0}
+.food-result .foodrow em{display:none}
+button.favorite{display:inline-flex;align-items:center;justify-content:center;flex:none;width:42px;height:42px;padding:0;border:0;background:transparent;color:var(--muted);font-size:24px;line-height:1}
+button.favorite[aria-pressed="true"]{color:#9a5b00;background:#fff4d7}
+button.favorite-detail{width:auto;height:36px;gap:5px;padding:0 11px;font-size:19px;background:var(--soft);color:var(--button-text)}
+.favorite-label{font-size:13px;font-weight:600}
