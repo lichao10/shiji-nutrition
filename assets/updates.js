@@ -71,6 +71,6 @@ async function checkUpdate(manual=false){
   }
 }
 function updateSettings(){
-  return '<section class="panel"><div class="spread"><h2>版本更新</h2><span class="tag">v'+esc(installedVersion.version)+'</span></div><div class="actions space"><button class="primary" id="checkUpdate">检查更新</button><button id="currentNotes">本版更新记录</button></div><p class="help" role="status" id="updateStatus"></p></section>';
+  return '<section class="panel" id="updatePanel"><div class="spread"><h2>'+icon("update")+'版本更新</h2><span class="tag">v'+esc(installedVersion.version)+'</span></div><div class="actions space"><button class="primary" id="checkUpdate">检查更新</button><button id="currentNotes">本版更新记录</button></div><p class="help" role="status" id="updateStatus"></p></section>';
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});

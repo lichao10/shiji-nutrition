@@ -1,6 +1,6 @@
 "use strict";
 let historySpan=7;
-const graphColors={kcal:"var(--strong)",carb:"#08748d",protein:"#a95616",fat:"#8855a5"};
+const graphColors={kcal:"var(--strong)",carb:"var(--carb)",protein:"var(--protein)",fat:"var(--fat)"};
 function historyDays(end,count) {
   const first=dayNumber(end)-count+1;
   return Array.from({length:count},(_,i)=>{
@@ -80,8 +80,8 @@ function renderHistory(selectedDate=date){
   const pointSets={};
   function band(metrics,top,bottom,label,minStep) {
     const highest=Math.max(minStep*2,...days.flatMap(d=>metrics.map(k=>Math.max(d.total?.[k]||0,d.target[k]))));
-    const power=10**Math.floor(Math.log10(highest/2));
-    const interval=Math.ceil(highest/(2*power))*power, max=interval*2;
+    const step=Math.max(minStep,10**(Math.floor(Math.log10(highest))-1));
+    const interval=Math.ceil(highest/(2*step))*step, max=interval*2;
     const y=v=>bottom-(bottom-top)*v/max;
     let result=`<text x="${L}" y="${top-10}" class="axis-unit">${label}</text>`;
     for(const tick of [0,interval,max]){
@@ -100,7 +100,7 @@ function renderHistory(selectedDate=date){
       }
       let segment=[];pointSets[key]=[];
       function flush(){
-        if(segment.length>1)result+=`<path data-curve="${key}" d="${curvePath(segment)}" fill="none" stroke="${graphColors[key]}" stroke-width="2.4"/>`;
+        if(segment.length>1)result+=`<path data-curve="${key}" d="${curvePath(segment)}" fill="none" stroke="${graphColors[key]}" stroke-width="3.2"/>`;
         segment=[];
       }
       days.forEach((d,i)=>{
@@ -109,7 +109,7 @@ function renderHistory(selectedDate=date){
         pointSets[key][i]=p;segment.push(p);
       });
       flush();
-      for(const p of pointSets[key])if(p)result+=`<circle cx="${p[0]}" cy="${p[1]}" r="2.7" fill="${graphColors[key]}"/>`;
+      for(const p of pointSets[key])if(p)result+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.4" fill="${graphColors[key]}"/>`;
     }
     return result;
   }
@@ -120,7 +120,8 @@ function renderHistory(selectedDate=date){
     metrics[0]==="kcal"?"热量 · 千卡":"营养素 · g",metrics[0]==="kcal"?100:5)).join("")+
     [0,Math.floor((days.length-1)/2),days.length-1].map((i,j)=>`<text x="${x(i)}" y="${graphBottom+31}" text-anchor="${["start","middle","end"][j]}">${days[i].iso.slice(5)}</text>`).join(""):'<text x="320" y="45" text-anchor="middle">选择下方指标显示曲线</text>';
   chart.insertAdjacentHTML("beforeend",'<g id="cursor"></g><g id="chartTip" pointer-events="none"></g>');
-  let selected=Math.max(0,days.findIndex(day=>day.iso===selectedDate));
+  let selected=days.findIndex(day=>day.iso===selectedDate);
+  if(selected<0)selected=days.length-1;
   document.querySelectorAll("[data-metric]").forEach(button=>button.onclick=()=>{
     const key=button.dataset.metric;
     change(()=>{state.chartMetrics=visible.includes(key)?visible.filter(k=>k!==key):visible.concat(key);});
@@ -133,13 +134,13 @@ function renderHistory(selectedDate=date){
     chart.setAttribute("aria-valuenow",selected);
     chart.setAttribute("aria-valuetext",d.iso+" "+(d.total?line(d.total):"未记录"));
     $("cursor").innerHTML=visible.length?`<line x1="${cx}" x2="${cx}" y1="22" y2="${graphBottom+3}" stroke="var(--muted)" stroke-dasharray="4 4"/>`+
-      visible.filter(k=>pointSets[k][selected]).map(k=>`<circle cx="${cx}" cy="${pointSets[k][selected][1]}" r="5" fill="${graphColors[k]}" stroke="white" stroke-width="1.7"/>`).join(""):"";
+      visible.filter(k=>pointSets[k][selected]).map(k=>`<circle cx="${cx}" cy="${pointSets[k][selected][1]}" r="5" fill="${graphColors[k]}" stroke="white" stroke-width="2"/>`).join(""):"";
     $("historyDetail").innerHTML=`<div class="spread"><h2>${d.iso}</h2><span class="tag">${typeName[d.type]}</span></div>`+
       (d.total?`<div class="readings">${keys.map(k=>`<div><small>${LABEL[k]}</small><strong>${fmt(d.total[k],k==="kcal"?0:1)} <small>${unitFor(k)}</small></strong></div>`).join("")}</div>
       <div class="day-foods">${newestEntries(d.entries).map(({e})=>`<div class="spread"><span>${mealNames[e.meal]||mealNames.unknown} · ${esc(e.name)}</span><small>${fmt(e.qty)} ${esc(e.unit)}</small></div>`).join("")}</div>`:'<p class="empty">当天尚无饮食记录。</p>')+
       `<button id="openDiary" class="minor">${d.total?"查看或调整当天记录":"为这一天记饮食"}</button>`;
     document.querySelectorAll("[data-history-index]").forEach(row=>row.classList.toggle("selected-day",+row.dataset.historyIndex===selected));
-    $("openDiary").onclick=()=>{date=d.iso;basket=[];go(d.total?"today":"foods");};
+    $("openDiary").onclick=()=>{switchDate(d.iso,d.total?"today":"foods");};
   }
   function seek(e){
     if(!visible.length)return;
@@ -148,7 +149,7 @@ function renderHistory(selectedDate=date){
     const index=Math.round((position.x-L)/(R-L)*(days.length-1));
     if(Math.max(0,Math.min(days.length-1,index))!==selected)select(index);
     const d=days[selected];
-    const width=185, left=x(selected)>W/2 ? x(selected)-width-12 : x(selected)+12;
+    const width=212, left=x(selected)>W/2 ? x(selected)-width-12 : x(selected)+12;
     const lines=[d.iso,...(d.total?visible.map(k=>LABEL[k]+"  "+fmt(d.total[k],k==="kcal"?0:1)+" "+unitFor(k)):["尚无记录"])];
     $("chartTip").innerHTML=`<rect x="${left}" y="22" width="${width}" height="${lines.length*23+12}" rx="8" fill="var(--card)" stroke="var(--line)"/>`+
       lines.map((text,i)=>`<text x="${left+10}" y="${45+i*23}" class="tip-line">${text}</text>`).join("");
@@ -161,10 +162,10 @@ function renderHistory(selectedDate=date){
       e.preventDefault();select(e.key==="Home"?0:e.key==="End"?days.length-1:selected+(e.key==="ArrowRight"?1:-1));
     }
   };
-  $("span").onchange=e=>{historySpan=+e.target.value;renderHistory();};
-  function shift(n){date=isoFromDay(dayNumber(date)+n);basket=[];render();}
+  $("span").onchange=e=>{historySpan=+e.target.value;renderHistory(days[selected].iso);};
+  function shift(n){switchDate(isoFromDay(dayNumber(date)+n));}
   $("earlier").onclick=()=>shift(-historySpan);$("later").onclick=()=>shift(historySpan);
   document.querySelectorAll("[data-day-index]").forEach(b=>b.onclick=()=>{select(+b.dataset.dayIndex);$("historyDetail").scrollIntoView({block:"center"});});
-  $("historyLog").onclick=()=>{date=days[selected].iso;basket=[];go("foods");};
+  $("historyLog").onclick=()=>{query="";switchDate(days[selected].iso,"foods");};
   select(selected);
 }

@@ -104,7 +104,7 @@ def build():
                        'base=JSON.parse(document.getElementById("catalogData").textContent);')
     forms = source("forms.js")
     bridge = BRIDGE.replace("__INSTRUCTION__", json.dumps(prompt))
-    scripts = [bridge, source("core.js"), app, source("food-options.js"), source("preferences.js"), source("history.js"), source("updates.js"), forms]
+    scripts = [bridge, source("core.js"), source("ui.js"), app, source("food-options.js"), source("preferences.js"), source("history.js"), source("updates.js"), forms]
     hashes = ["'sha256-" + base64.b64encode(hashlib.sha256(js.encode()).digest()).decode() + "'" for js in scripts]
     page = source("index.html").replace("script-src 'self'", "script-src " + " ".join(hashes))
     page = page.replace("connect-src 'self'", "connect-src https://api.openai.com https://api.deepseek.com")
@@ -112,7 +112,7 @@ def build():
     page = replace_once(page, '<link rel="stylesheet" href="style.css">', "<style>" + source("style.css") + "</style>")
     data = source("foods.json").replace("<",r"\u003c")
     version_data=source("version.json").replace("<",r"\u003c")
-    page = replace_once(page, '<script src="core.js"></script><script src="app.js"></script><script src="food-options.js"></script><script src="preferences.js"></script><script src="history.js"></script><script src="updates.js"></script><script src="forms.js"></script>',
+    page = replace_once(page, '<script src="core.js"></script><script src="ui.js"></script><script src="app.js"></script><script src="food-options.js"></script><script src="preferences.js"></script><script src="history.js"></script><script src="updates.js"></script><script src="forms.js"></script>',
                         '<script type="application/json" id="buildVersion">'+version_data+'</script>\n'+
                         '<script type="application/json" id="catalogData">' + data + "</script>\n" +
                         "\n".join("<script>" + js + "</script>" for js in scripts))

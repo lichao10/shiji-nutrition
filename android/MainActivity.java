@@ -34,8 +34,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         updater = new AppUpdater(this, network, saved);
-        getWindow().setStatusBarColor(0xfff4f5fa);
-        getWindow().setNavigationBarColor(0xff454d97);
+        getWindow().setStatusBarColor(0xfff6f7fb);
+        getWindow().setNavigationBarColor(0xff25294b);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         web = new WebView(this);
         web.getSettings().setJavaScriptEnabled(true);
@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
                 if ("GET".equals(req.getMethod()) && "https://raw.githubusercontent.com/lichao10/shiji-nutrition/main/assets/version.json".equals(url)) return null;
                 if (url.startsWith(ORIGIN)) {
                     String name = url.substring(ORIGIN.length());
-                    if (name.matches("index\\.html|core\\.js|app\\.js|forms\\.js|food-options\\.js|preferences\\.js|history\\.js|updates\\.js|version\\.json|style\\.css|foods\\.json")) {
+                    if (name.matches("index\\.html|ui\\.js|core\\.js|app\\.js|forms\\.js|food-options\\.js|preferences\\.js|history\\.js|updates\\.js|version\\.json|style\\.css|foods\\.json")) {
                         String type = name.endsWith(".js") ? "application/javascript" : name.endsWith(".json") ? "application/json" : name.endsWith(".css") ? "text/css" : "text/html";
                         try { return new WebResourceResponse(type, "UTF-8", getAssets().open(name)); }
                         catch (IOException ignored) {}

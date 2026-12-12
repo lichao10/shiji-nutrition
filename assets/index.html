@@ -1,13 +1,23 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://raw.githubusercontent.com/lichao10/shiji-nutrition/main/assets/version.json; object-src 'none'; frame-src 'none'; base-uri 'none'"><title>食记</title><link rel="stylesheet" href="style.css"></head>
 <body>
-<header><div class="brand"><span class="mark" aria-hidden="true">◒</span>食记</div><input id="date" type="date" aria-label="记录日期"></header>
+<header><div class="toolbar">
+  <div class="brand"><span id="brandArt"></span>食记</div>
+  <nav id="nav" aria-label="主导航"></nav>
+  <div class="day-controls">
+    <button id="resetDay" hidden>今天</button>
+    <div class="date-stepper">
+      <button id="prevDate" aria-label="前一天"></button>
+      <label class="date-label"><span id="dateText"></span><input type="date" id="date" aria-label="记录日期" min="0001-01-01" max="9999-12-31"></label>
+      <button id="nextDate" aria-label="后一天"></button>
+    </div>
+  </div>
+</div></header>
 <aside id="updateBanner" hidden aria-label="软件更新"></aside>
 <main id="main"><p>正在打开本机食物库…</p></main>
-<nav id="nav" aria-label="主导航"></nav>
 <div id="overlay" hidden><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet-head"><h2 id="sheetTitle"></h2><button id="close" aria-label="关闭">×</button></div><div id="sheetBody"></div></section></div>
 <div role="status" id="toast" hidden></div>
 <input id="picture" type="file" accept="image/*" hidden>
 <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
-<script src="core.js"></script><script src="app.js"></script><script src="food-options.js"></script><script src="preferences.js"></script><script src="history.js"></script><script src="updates.js"></script><script src="forms.js"></script>
+<script src="core.js"></script><script src="ui.js"></script><script src="app.js"></script><script src="food-options.js"></script><script src="preferences.js"></script><script src="history.js"></script><script src="updates.js"></script><script src="forms.js"></script>
 </body></html>

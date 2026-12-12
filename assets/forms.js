@@ -7,7 +7,8 @@ function readNumber(id){
 }
 function setTargets(targets){
   state.targets=clone(targets);
-  const d=state.days[today()];if(d)d.target=clone(targets[d.type]);
+  const start=today();
+  for(const [iso,day] of Object.entries(state.days))if(iso>=start)day.target=clone(targets[day.type]);
 }
 const providerNames={openai:"GPT",deepseek:"DeepSeek"};
 function allowsProvider(provider){
@@ -25,7 +26,7 @@ function apiSettings(){
       rows.push('<div class="entry key-row"><div><strong>'+name+'</strong><small>•••• '+esc(native.keyHint(slot))+'</small></div><div class="row">'+(active?'<span class="tag">'+(allowsProvider(provider)?'使用中':'已选择')+'</span>':'<button class="minor" data-select-key="'+esc(slot)+'" data-provider="'+provider+'">使用</button>')+'<button class="minor danger" data-delete-key="'+esc(slot)+'">删除</button></div></div>');
     }
   }
-  return '<section class="panel" id="apiPanel"><div class="spread"><h2>API 管理</h2><button class="minor" id="addKey">＋ 添加密钥</button></div>'+
+  return '<section class="panel" id="apiPanel"><div class="spread"><h2>'+icon("key")+'API 管理</h2><button class="minor" id="addKey">＋ 添加密钥</button></div>'+
 '<label class="check-line"><input type="checkbox" id="apiEnabled" '+(state.apiEnabled!==false?'checked':'')+'>启用联网识别</label>'+
     '<div class="api-providers">'+Object.entries(providerNames).map(([id,name])=>
       '<label class="check-line"><input type="checkbox" data-api-provider="'+id+'" '+(state.providerEnabled?.[id]!==false?'checked ':'')+(state.apiEnabled===false?'disabled':'')+'>'+name+'</label>').join("")+'</div>'+
@@ -69,10 +70,16 @@ function renderSettings(){
     ["weight","体重（kg）",25,350],["height","身高（cm）",100,250],["bodyfat","体脂率（%）",2,70],
     ["delta","每日热量调整（千卡）",-700,1000],["rest","休息日活动系数",1,2.5],["train","锻炼日活动系数",1,2.5],
     ["proteinFactor","蛋白质（g/kg 体重）",0.8,2.5],["fatPercent","脂肪供能占比（%）",15,45]];
-  $("main").innerHTML='<div class="head"><h1>设置</h1></div>' + apiSettings() + preferencesMarkup() +
-  '<section class="panel"><h2>每日目标</h2>'+["train","rest"].map(t=>'<h3 class="space">'+typeName[t]+'</h3><div class="grid4">'+keys.map(k=>numberInput(t+k,LABEL[k]+"（"+unitFor(k)+"）",state.targets[t][k],k==="kcal"?1:0.1,k==="kcal"?12000:2000)).join("")+'</div>').join("")+'<div class="actions"><button class="primary" id="goalSave">保存目标</button><button id="restore">填入餐单预设</button></div><p class="help">适用于今天和之后的新记录。</p></section>'+
+  $("main").innerHTML='<div class="head"><h1>设置</h1><span class="tag">食记 '+esc(installedVersion.version)+'</span></div>'+
+  '<div class="jump-row">'+[["goalPanel","目标"],["schedulePanel","排期"],["colorPanel","外观"],["apiPanel","API"],["updatePanel","更新"]].map(([id,label])=>'<button data-jump="'+id+'">'+label+'</button>').join("")+'</div><div class="settings-layout"><div>'+
+  '<section class="panel" id="goalPanel"><h2>'+icon("target")+'每日目标</h2>'+["train","rest"].map(t=>'<h3 class="space">'+typeName[t]+'</h3><div class="grid4">'+keys.map(k=>numberInput(t+k,LABEL[k]+"（"+unitFor(k)+"）",state.targets[t][k],k==="kcal"?1:0.1,k==="kcal"?12000:2000)).join("")+'</div>').join("")+'<div class="actions"><button class="primary" id="goalSave">保存目标</button><button id="restore">填入餐单预设</button></div><p class="help">应用到今天和以后的日期，保留过去的目标。</p></section>'+
   '<details class="panel" id="bodySettings"><summary>按身体数据估算</summary><p class="help">按体重和体脂率估算成人目标。</p><div class="grid2">'+fields.map(([id,label,min,max])=>numberInput("p"+id,label,p[id],min,max)).join("")+'</div><button id="estimate" class="wide soft">预览估算目标</button></details>'+
-  updateSettings()+'<details class="credits"><summary>数据来源与授权</summary><p>深圳市卫生健康委员会《深圳市售主要食物营养素成分表》表 F.1。台湾食品药物管理署食品营养成分资料集 8543（2026），依政府资料开放授权条款第 1 版使用，名称转简体、营养字段经筛选。data.gov.tw/license。国际补充库来自 USDA FoodData Central（CC0）。</p></details>';
+  preferencesMarkup()+'</div><div>'+apiSettings()+updateSettings()+'<details class="credits"><summary>数据来源与授权</summary><p>深圳市卫生健康委员会《深圳市售主要食物营养素成分表》表 F.1。台湾食品药物管理署食品营养成分资料集 8543（2026），依政府资料开放授权条款第 1 版使用，名称转简体、营养字段经筛选。data.gov.tw/license。国际补充库来自 USDA FoodData Central（CC0）。</p></details></div></div>';
+  document.querySelectorAll("[data-jump]").forEach(button=>button.onclick=()=>{
+    const panel=$(button.dataset.jump);
+    panel.scrollIntoView({block:"start"});
+    panel.tabIndex=-1;panel.focus({preventScroll:true});
+  });
   setupPreferences();setupApiSettings();
   $("checkUpdate").onclick=()=>checkUpdate(true);
   $("currentNotes").onclick=()=>showRelease(installedVersion);

@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="shiji-") as tmp:
     unsigned,aligned=buf/"unsigned.apk",buf/"aligned.apk"
     assets = buf/"assets"
     assets.mkdir()
-    for name in ("index.html", "style.css", "app.js", "core.js", "forms.js", "food-options.js", "preferences.js", "history.js", "updates.js", "version.json", "foods.json"):
+    for name in ("index.html", "style.css", "ui.js", "app.js", "core.js", "forms.js", "food-options.js", "preferences.js", "history.js", "updates.js", "version.json", "foods.json"):
         shutil.copyfile(ROOT/"assets"/name, assets/name)
     run(tools/"aapt.exe","package","-f","-M",ROOT/"android/AndroidManifest.xml","-S",ROOT/"android/res",
         "-A",assets,"-I",platform,"-F",unsigned)

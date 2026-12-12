@@ -64,7 +64,7 @@ function intakeStyle(value,target){
   return 'data-band="'+section+'" style="background-color:'+color+';color:'+ink+'" title="'+intakeNames[section]+' · 目标的 '+fmt(percent,1)+'%"';
 }
 function intakeBadge(value,target,label){
-  return '<span class="intake-badge" '+intakeStyle(value,target)+'>'+esc(label)+' · '+fmt(100*value/target,0)+'%</span>';
+  return '<span class="intake-badge" aria-label="'+esc(label)+'已摄入 '+fmt(100*value/target,0)+'%" '+intakeStyle(value,target)+'>'+fmt(100*value/target,0)+'%</span>';
 }
 function intakeSettings(){
   const r=state.intakeRule||defaultIntake;
@@ -98,6 +98,7 @@ function applyTheme() {
   const linear = rgb.map(x=>x/255).map(x=>x<=0.04045?x/12.92:((x+.055)/1.055)**2.4);
   const bright = linear[0]*.2126+linear[1]*.7152+linear[2]*.0722 > .179;
   const vars = {
+    "--mint":bright?mix(black,.70):mix(white,.76),"--wash":mix(white,.925),
     "--green":hex,"--on-accent":bright?"#091422":"#ffffff","--paper":mix(white,.962),
     "--ink":mix(black,.75),"--muted":mix([83,91,101],.84),"--line":mix(white,.81),
     "--lime":bright?mix(black,.70):mix(white,.76),"--soft":mix(white,.90),
@@ -105,7 +106,7 @@ function applyTheme() {
     "--strong":mix(black,bright?.66:.16),"--card":"#ffffff"
   };
   if(hex.toLowerCase()===palettes["靛蓝薄荷"]){
-    Object.assign(vars,{"--paper":"#f4f5fa","--soft":"#e0f3e9","--button-text":"#215745","--strong":"#333a7a","--line":"#dce0ea"});
+    Object.assign(vars,{"--paper":"#f6f7fb","--mint":"#98eacb","--wash":"#eeeffa","--ink":"#1c2239","--muted":"#657087","--soft":"#e0f3e9","--button-text":"#215745","--strong":"#333a7a","--line":"#e6e9f1"});
   }else vars["--button-text"]=vars["--strong"];
   for(const [key,value] of Object.entries(vars)) root.style.setProperty(key,value);
 }
@@ -115,12 +116,12 @@ function preferencesMarkup() {
     '<button data-week="'+w+'" type="button" aria-pressed="'+state.week.includes(w)+'" class="'+(state.week.includes(w)?"on":"")+'">周'+"一二三四五六日"[i]+'</button>').join("");
   const paletteButtons = Object.entries(palettes).map(([name,color])=>
     '<button type="button" data-color="'+color+'" aria-pressed="'+(themeColor()===color)+'"><i style="background:'+color+'"></i>'+name+'</button>').join("");
-  return '<section class="panel"><h2>训练排期</h2><label>安排方式<select id="scheduleMode"><option value="week">按星期</option><option value="cycle">按天循环</option></select></label>'+
+  return '<section class="panel" id="schedulePanel"><h2>'+icon("calendar")+'训练排期</h2><label>安排方式<select id="scheduleMode"><option value="week">按星期</option><option value="cycle">按天循环</option></select></label>'+
     '<div id="weekFields"><p class="help">点亮每周固定的锻炼日。</p><div class="chips">'+weekButtons+'</div></div>'+
     '<div id="cycleFields"><label>第一轮训练开始日期<input id="cycleStart" type="date" value="'+esc(schedule.start)+'" required></label>'+
     '<div class="grid2">'+numberInput("cycleTrain","连续锻炼天数",schedule.train,1,365)+numberInput("cycleRest","连续休息天数",schedule.rest,1,365)+'</div>'+
     '<p class="help" id="cycleSummary"></p></div><button class="primary" id="scheduleSave">保存排期</button></section>'+
-    '<section class="panel"><h2>界面配色</h2><div class="swatches">'+paletteButtons+'</div>'+
+    '<section class="panel" id="colorPanel"><h2>'+icon("palette")+'界面配色</h2><div class="swatches">'+paletteButtons+'</div>'+
     '<label class="tint">自定义主题色<input type="color" id="themePicker" value="'+themeColor()+'"></label></section>' + intakeSettings();
 }
 function setupPreferences() {
