@@ -2,7 +2,7 @@
 
 食记是一款个人饮食日记。记下一碗米饭或一盒牛奶，就能看到今天摄入了多少热量、碳水、蛋白质和脂肪，还差多少。安卓和电脑都能离线记账，记录保存在当前设备。
 
-[下载最新版](https://github.com/lichao10/shiji-nutrition/releases/latest) · [逐版更新记录](CHANGELOG.md) · [提功能建议](https://github.com/lichao10/shiji-nutrition/issues/new?template=feature_request.yml)
+[下载最新版](https://github.com/lichao10/shiji-nutrition/releases/latest) · [逐版更新记录](CHANGELOG.md) · [MITNA-1.0 许可证](LICENSE) · [提功能建议](https://github.com/lichao10/shiji-nutrition/issues/new?template=feature_request.yml)
 
 | 安卓 | 电脑 |
 | --- | --- |
@@ -62,6 +62,12 @@
 食物库顶部的「联网查询」可直接输入名称、规格或整餐描述。「设置 → API 管理」可分别添加多把 GPT、DeepSeek 密钥，用末四位区分和切换，删除后立即停止使用该项。安卓使用 Android Keystore 加密保存，电脑密钥保存在当前浏览器。GitHub 下载版需要在此添加自己的 API 密钥。「启用联网识别」是总开关，GPT 与 DeepSeek 也能分别开关。关闭开关会保留已存的密钥。本机搜索、配餐和记账可以离线使用。两家都启用且已配置密钥时，优先调用 `gpt-6.1-terra`，失败后尝试 `deepseek-flash`。用户确认联网后，应用将本次查询文字和所选照片直接发送至服务商。
 
 名称优先匹配本机条目。文字和照片都支持用杯、碗、盘、个等日常单位估算，可以只写食品名称。遇到不同份量或配方，模型可一次给出多项估算。选接近的一项，再核对数值后保存。对库外食品可以查询模型，也可以照包装手动填。在「照片识别」可选「现场拍摄」或「从相册或文件选择」。拍摄或选图后可预览并补充品牌、规格，点「开始识别」才发送。识别数值先进入核对页，经确认保存后即可离线复用。食物实物照片给出估计值，标签读数可以按包装修改。没有相应杯型换算时，可以按标签单独建档。
+
+## 许可证
+
+食记的原创代码、文档和图形资源采用 [MITNA-1.0](LICENSE)（MIT + NO ANTHROPIC）。该协议限制 Anthropic 及协议定义的关联方使用这些内容，也限制将这些内容交给 Claude 等 Anthropic 模型处理。具体范围以许可证全文为准。
+
+第三方食物数据仍适用各来源的授权条件，详见下方说明。
 
 ## 数据与署名
 
