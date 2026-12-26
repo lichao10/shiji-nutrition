@@ -60,6 +60,51 @@ function mealGroups(entries){
 function mealButton(id){
   return `<button class="add-meal" data-meal="${id}" aria-label="添加${mealNames[id]}">${icon("plus",18)}</button>`;
 }
+function entryAmount(e){
+  if(e.kind!=="macros")return fmt(e.qty)+" "+esc(e.unit);
+  return ["carb","protein","fat"].filter(k=>e.n[k]>0).map(k=>LABEL[k]+" "+fmt(e.n[k],3)+" g").join(" · ");
+}
+function recordMacros(index=null){
+  const entry=index===null?null:viewDay().entries[index];
+  const fields=["carb","protein","fat"];
+  dialog(entry?"调整营养素":"记营养素",`<form id="macroForm" novalidate>
+    <p class="help">只填想记录的项目，留空按 0 克计算。</p>
+    <div class="macro-inputs">${fields.map(k=>`<label>${LABEL[k]}（g）<input type="number" inputmode="decimal" min="0" step="any" id="direct-${k}" placeholder="0" value="${entry?.n[k]||""}"></label>`).join("")}</div>
+    <div class="macro-total"><div class="spread"><b>自动计算热量</b><strong id="macroEnergy" aria-live="polite"></strong></div>
+    <small>碳水和蛋白质每克 4 千卡，脂肪每克 9 千卡</small></div>
+    ${mealPicker(entry?.meal||usualMeal())}
+    <p id="macroError" class="error" role="alert"></p>
+    <div class="actions"><button class="primary" id="saveMacros">${entry?"保存调整":"记入 "+date.slice(5)}</button>
+    ${entry?'<button type="button" class="danger" id="deleteMacros">删除此记录</button>':""}</div></form>`);
+  function calculate(){
+    const n=zeros();
+    let invalid=false;
+    for(const key of fields){
+      const input=$("direct-"+key);
+      n[key]=input.value===""?0:input.valueAsNumber;
+      if(!input.validity.valid || !Number.isFinite(n[key]) || n[key]<0)invalid=true;
+    }
+    n.kcal=4*(n.carb+n.protein)+9*n.fat;
+    invalid=invalid||!Number.isFinite(n.kcal);
+    $("macroError").textContent=invalid?"请填写有效的非负克数。":"";
+    $("macroEnergy").textContent=invalid?"—":fmt(n.kcal,3)+" 千卡";
+    $("saveMacros").disabled=invalid||n.kcal<=0;
+    return $("saveMacros").disabled?null:n;
+  }
+  $("macroForm").oninput=calculate;
+  $("macroForm").onsubmit=event=>{
+    event.preventDefault();
+    const n=calculate();
+    if(!n)return;
+    const meal=$("meal").value;
+    updateDiary(entry?"营养素已更新":"已记入营养素",entries=>{
+      if(entry)entries[index]={...entry,meal,n};
+      else entries.push({id:entryId(),kind:"macros",name:"营养素速记",meal,n,loggedAt:Date.now()});
+    });
+  };
+  if(entry)$("deleteMacros").onclick=()=>updateDiary("已删除这条记录",entries=>entries.splice(index,1));
+  calculate();
+}
 function diaryEntries(entries){
   if(!entries.length)return ["breakfast","lunch","dinner","snack"].map(id=>
     `<button class="meal-slot" data-meal="${id}">${mini(id)}<b>${mealNames[id]}</b><span>${icon("plus",19)}</span></button>`).join("");
@@ -67,7 +112,7 @@ function diaryEntries(entries){
     const id=Object.keys(mealNames).find(id=>mealNames[id]===name)||"unknown";
     return `<section class="meal-group"><div class="meal-head">${mini(id)}<h3>${name}</h3>
       <small>${kcal===undefined?"":fmt(kcal,0)+" 千卡"}</small>${id==="unknown"?"":mealButton(id)}</div>
-      ${items.map(({e,i})=>`<div class="entry"><div><strong>${esc(e.name)}</strong><small>${fmt(e.qty)} ${esc(e.unit)} · ${fmt(e.n.kcal,0)} 千卡</small></div>
+      ${items.map(({e,i})=>`<div class="entry"><div><strong>${esc(e.name)}</strong><small>${entryAmount(e)} · ${fmt(e.n.kcal,0)} 千卡</small></div>
         <button class="edit-entry" aria-label="调整${esc(e.name)}" data-edit="${i}">${icon("edit",16)}调整</button></div>`).join("")}</section>`;
   }).join("");
 }
@@ -100,7 +145,7 @@ function updateDiary(message,edit,onUndo){
 }
 function copyDiary(fromDates){
   dialog("复制往日饮食",`<label>选择有记录的日期<select id="copyFrom">${fromDates.map(d=>`<option>${d}</option>`).join("")}</select></label>
-    <div class="spread"><b>选择要复制的食物</b><button id="toggleCopy" class="minor">取消全选</button></div>
+    <div class="spread"><b>选择要复制的记录</b><button id="toggleCopy" class="minor">取消全选</button></div>
     <div id="copyList"></div><p class="summaryline" id="copyTotal"></p><button class="primary wide" id="copyConfirm"></button>`);
   let entries;
   const selected=()=>entries.filter((e,i)=>$("copyItem"+i).checked);
@@ -114,7 +159,7 @@ function copyDiary(fromDates){
   function draw(){
     entries=state.days[$("copyFrom").value].entries;
     $("copyList").innerHTML=newestEntries(entries).map(({e,i})=>
-      `<label class="check-line copy-row"><input type="checkbox" id="copyItem${i}" checked><span>${esc(e.name)}<small>${mealNames[e.meal]||"未分餐"} · ${fmt(e.qty)} ${esc(e.unit)} · ${fmt(e.n.kcal,0)} 千卡</small></span></label>`).join("");
+      `<label class="check-line copy-row"><input type="checkbox" id="copyItem${i}" checked><span>${esc(e.name)}<small>${mealNames[e.meal]||"未分餐"} · ${entryAmount(e)} · ${fmt(e.n.kcal,0)} 千卡</small></span></label>`).join("");
     refresh();
   }
   $("copyFrom").onchange=draw;
@@ -125,7 +170,7 @@ function copyDiary(fromDates){
   };
   $("copyConfirm").onclick=()=>{
     const items=selected();
-    if(items.length)updateDiary("已复制 "+items.length+" 项食物",list=>list.push(...items.map(e=>({...clone(e),id:entryId(),loggedAt:Date.now()}))));
+    if(items.length)updateDiary("已复制 "+items.length+" 项记录",list=>list.push(...items.map(e=>({...clone(e),id:entryId(),loggedAt:Date.now()}))));
   };
   draw();
 }
@@ -268,7 +313,7 @@ function renderToday(){
         <div class="spread"><b>${LABEL[k]}</b>${intakeBadge(sum[k],d.target[k],LABEL[k])}</div>
         <div class="macro-val"><strong>${fmt(sum[k])}</strong><small> / ${fmt(d.target[k])} g</small></div>
         ${meter(sum[k],d.target[k],"var(--"+k+")")}<small class="${r[k]<0?"over":""}">${gap(r[k],k)}</small></section>`).join("")}</div>
-      <div class="actions diary-actions"><button class="primary" id="record">${icon("plus")}记录食物</button><button id="photo">${icon("camera")}照片识别</button></div>
+      <div class="actions diary-actions"><button class="primary" id="record">${icon("plus")}记录食物</button><button id="directMacros">${icon("history",18)}记营养素</button><button id="photo">${icon("camera")}照片识别</button></div>
     </div>
     <div class="journal">
       <div class="spread section"><h2>饮食日记${d.entries.length?`<small>${d.entries.length} 项</small>`:""}</h2>
@@ -281,13 +326,14 @@ function renderToday(){
       <div class="quick-grid">${picks.map(({food:f,hint},i)=>`<button data-quick="${i}">${foodArt(f)}<span><b>${esc(f.name)}</b><small>${hint}</small></span></button>`).join("")}</div>
     </div></div>`;
   $("record").onclick=$("quickMore").onclick=()=>chooseFor(null);
+  $("directMacros").onclick=()=>recordMacros();
   $("photo").onclick=()=>choosePhoto();
   $("planNow").onclick=()=>go("plan");
   $("dayType").onclick=editDayType;
   if($("copyDay"))$("copyDay").onclick=()=>copyDiary(past);
   document.querySelectorAll("[data-meal]").forEach(b=>b.onclick=()=>chooseFor(b.dataset.meal));
   document.querySelectorAll("[data-quick]").forEach(b=>b.onclick=()=>{const pick=picks[+b.dataset.quick];pickFood(pick.food,null,pick.portion);});
-  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=+b.dataset.edit;pickFood(foodForEntry(d.entries[i]),i);});
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const i=+b.dataset.edit;if(d.entries[i].kind==="macros")return recordMacros(i);pickFood(foodForEntry(d.entries[i]),i);});
 }
 function foodSummary(f){return fmt(f.n.kcal,0)+" 千卡 / "+fmt(f.amount)+" "+esc(f.unit);}
 function recentEntries(){
@@ -296,6 +342,7 @@ function recentEntries(){
   for(const day of Object.keys(state.days).sort().reverse()){
     const entries=state.days[day].entries||[];
     for(let i=entries.length-1;i>=0;i--){
+      if(entries[i].kind==="macros")continue;
       const entry=entries[i],prior=lastUse.get(entry.foodId);
       if(!prior || (entry.loggedAt||0)>(prior.loggedAt||0))lastUse.set(entry.foodId,entry);
     }

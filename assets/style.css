@@ -419,3 +419,18 @@ th:first-child,.dishes,thead th:nth-child(2){text-align:left}
 .legacy-spacing .candidate .row button+button{margin-left:4px}
 .legacy-spacing .foodsearch .chips button{padding:5px 7px}
 .legacy-spacing .check-line span{margin-left:0}
+
+.diary-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.diary-actions button{padding:10px 2px;gap:5px;font-size:14px}
+.legacy-spacing .diary-actions button{margin-left:0}
+#directMacros{background:var(--wash);color:var(--strong)}
+.macro-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.macro-inputs input{font-size:18px;padding:10px 8px}
+.macro-total{background:var(--wash);padding:14px;border-radius:14px;margin:8px 0 17px}
+#macroEnergy{font-size:20px;color:var(--strong)}
+.day-foods .history-macros{white-space:normal;text-align:right;max-width:65%}
+@media(max-width:370px){
+  .diary-actions button{font-size:13px;gap:3px}
+  .diary-actions .glyph{width:16px}
+  .macro-inputs label{font-size:12px}
+}

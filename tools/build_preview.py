@@ -116,6 +116,10 @@ def build():
                         '<script type="application/json" id="buildVersion">'+version_data+'</script>\n'+
                         '<script type="application/json" id="catalogData">' + data + "</script>\n" +
                         "\n".join("<script>" + js + "</script>" for js in scripts))
+    notice = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    if "-->" in notice:
+        raise ValueError("Invalid license comment")
+    page = replace_once(page, "</body>", "<!--\n" + notice + "\n-->\n</body>")
     path = ROOT / "release/食记-电脑试玩.html"
     path.parent.mkdir(exist_ok=True)
     path.write_bytes(page.encode("utf-8"))
